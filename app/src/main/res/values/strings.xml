@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MoveLock</string>
+    <string name="a11y_label">MoveLock phone lock</string>
+    <string name="a11y_description">Locks the phone with a full-screen block when yesterday\'s activity goals were not met. It only watches which app is in front; it does not read screen content or what you type.</string>
+    <string name="rationale">MoveLock reads your steps, exercise sessions, active calories, distance and floors climbed from Health Connect. It only uses them, on this phone, to check your activity goals. Nothing is uploaded or shared.</string>
+
+    <!-- Main screen -->
+    <string name="status_normal">Phone unlocked</string>
+    <string name="status_locked">Phone locked</string>
+    <string name="status_normal_detail">Every day from 4:00 AM IST, yesterday\'s goals are checked. Miss any goal and the phone locks until today\'s goals are met.</string>
+    <string name="status_locked_detail">Yesterday\'s goals weren\'t met. The phone unlocks as soon as today\'s goals are met.</string>
+    <string name="status_no_goals">No goals set yet. Choose goals below; they start from tomorrow.</string>
+    <string name="ist_now">Now (IST): %1$s</string>
+    <string name="setup">Setup</string>
+    <string name="hc_ok">Health Connect access granted</string>
+    <string name="hc_ok_no_background">Health Connect access granted (background reading is not supported on this phone; checks run while the lock service is active)</string>
+    <string name="hc_needs_permission">Health Connect access needed</string>
+    <string name="hc_missing">Health Connect is not installed or needs an update</string>
+    <string name="a11y_ok">Lock service is on</string>
+    <string name="a11y_off">Lock service is off. Turn on \"MoveLock phone lock\" in Accessibility.</string>
+    <string name="a11y_hint">If the switch is greyed out: open Settings → Apps → MoveLock → ⋮ (top right) → \"Allow restricted settings\", then try again.</string>
+    <string name="alarm_ok">Exact alarms allowed</string>
+    <string name="alarm_off">Exact alarms not allowed (the 4:00 AM check may run late)</string>
+    <string name="battery_ok">Battery optimisation off for MoveLock</string>
+    <string name="battery_off">Battery optimisation is on (checks may be delayed)</string>
+    <string name="grant">Grant</string>
+    <string name="install">Install</string>
+    <string name="open_settings">Open settings</string>
+    <string name="allow">Allow</string>
+    <string name="enable_a11y_first">Turn on the lock service first.</string>
+    <string name="today_progress">Today\'s progress</string>
+    <string name="refresh">Check now</string>
+    <string name="goals">Goals</string>
+    <string name="goals_note">All selected goals must be met. Changes apply from tomorrow (IST).</string>
+    <string name="goals_pending">New goals saved; they apply from %1$s. Changes apply from tomorrow (IST).</string>
+    <string name="goals_locked">Goals can\'t be changed while the phone is locked.</string>
+    <string name="enter_target">Enter a target</string>
+    <string name="save_goals">Save goals</string>
+    <string name="save">Save</string>
+    <string name="save_goals_title">Save goals?</string>
+    <string name="save_goals_message">These goals will apply from %1$s (IST). Today\'s goals stay as they are.</string>
+    <string name="save_goals_empty">No goals selected. From %1$s the phone will never lock.</string>
+    <string name="goals_saved">Goals saved</string>
+    <string name="cheat_days">Cheat days</string>
+    <string name="cheat_status">%1$d of %2$d cheat days left this month (IST calendar month). Use one from the lock screen.</string>
+    <string name="preview">Preview lock screen (15 s)</string>
+
+    <!-- Lock overlay -->
+    <string name="lock_title">Phone locked</string>
+    <string name="lock_title_preview">Lock screen preview</string>
+    <string name="lock_subtitle">Goals for %1$s weren\'t met. Meet today\'s goals to unlock.</string>
+    <string name="lock_subtitle_preview">This is what you\'ll see when a day\'s goals are missed. It closes in 15 seconds.</string>
+    <string name="no_goals_today">No goals set for today.</string>
+    <string name="last_checked">Last checked %1$s IST · re-checks every 15 min</string>
+    <string name="checking">Checking…</string>
+    <string name="read_error">Couldn\'t read Health Connect: %1$s</string>
+    <string name="fix_health">Fix Health Connect access</string>
+    <string name="cheat_button">Use cheat day (%1$d left)</string>
+    <string name="cheat_confirm">Tap again to confirm (%1$d will be left)</string>
+    <string name="cheat_none_left">No cheat days left this month</string>
+    <string name="emergency">Emergency call</string>
+    <string name="close_preview">Close preview</string>
+</resources>

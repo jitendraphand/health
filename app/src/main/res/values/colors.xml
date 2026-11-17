@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#2E7D32</color>
+    <color name="brand_dark">#1B5E20</color>
+    <color name="lock_bg">#0E1A12</color>
+    <color name="lock_text">#F1F5F2</color>
+    <color name="lock_muted">#A9B8AD</color>
+    <color name="lock_error">#FFB4A9</color>
+</resources>
