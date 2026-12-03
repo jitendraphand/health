@@ -20,9 +20,10 @@ import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 /**
- * Two layers of scheduling so checks still happen in Doze:
- * - an exact alarm: next 04:00 IST when unlocked, every 15 minutes while locked;
- * - a 15-minute WorkManager job as a backup.
+ * Scheduling for both locks, so checks still happen in Doze. Each lock has its own alarm:
+ * - activity lock: next 04:00 IST when unlocked, every 15 minutes while locked;
+ * - usage lock: 22:15 IST (night starts), 03:00 IST (night ends), and every 15 minutes in between.
+ * A 15-minute WorkManager job runs both as a backup.
  */
 object Scheduler {
     private const val WORK_NAME = "movelock-tick"
@@ -33,20 +34,44 @@ object Scheduler {
         WorkManager.getInstance(context)
             .enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.KEEP, request)
         scheduleNext(context, Store(context).state)
+        scheduleUsageNext(context)
     }
 
-    fun scheduleNext(context: Context, state: LockState) {
+    fun scheduleNext(context: Context, state: ActivityLockState) {
         val now = Ist.now()
         val today = now.toLocalDate()
         val next: Instant = when {
             state.locked -> now.toInstant().plus(LOCKED_INTERVAL)
-            now.toLocalTime() < LockRules.CHECK_TIME -> Ist.at(today, LockRules.CHECK_TIME)
+            now.toLocalTime() < ActivityLockRules.CHECK_TIME -> Ist.at(today, ActivityLockRules.CHECK_TIME)
             state.lastCheckDay != today -> now.toInstant().plusSeconds(60)
-            else -> Ist.at(today.plusDays(1), LockRules.CHECK_TIME)
+            else -> Ist.at(today.plusDays(1), ActivityLockRules.CHECK_TIME)
         }
+        setAlarm(context, ALARM_ACTIVITY, next)
+    }
+
+    /** Usage lock alarm: the next night boundary, or 15 minutes during the night window. */
+    fun scheduleUsageNext(context: Context) {
+        val now = Ist.now()
+        val today = now.toLocalDate()
+        val t = now.toLocalTime()
+        val next: Instant = when {
+            UsageLockRules.nightOf(now.toLocalDateTime()) != null -> {
+                val endDay = if (t < UsageLockRules.NIGHT_END) today else today.plusDays(1)
+                minOf(now.toInstant().plus(LOCKED_INTERVAL), Ist.at(endDay, UsageLockRules.NIGHT_END).plusSeconds(5))
+            }
+            else -> Ist.at(today, UsageLockRules.NIGHT_START)
+        }
+        setAlarm(context, ALARM_USAGE, next)
+    }
+
+    private const val ALARM_ACTIVITY = 0
+    private const val ALARM_USAGE = 1
+
+    private fun setAlarm(context: Context, which: Int, next: Instant) {
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = PendingIntent.getBroadcast(
-            context, 0, Intent(context, AlarmReceiver::class.java),
+            context, which,
+            Intent(context, AlarmReceiver::class.java).putExtra(AlarmReceiver.EXTRA_WHICH, which),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val at = Ist.toDeviceMillis(next)
@@ -63,12 +88,13 @@ object Scheduler {
 
 private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-/** Runs a tick and keeps the receiver alive until it finishes. */
-private fun BroadcastReceiver.tickAsync(context: Context, reason: String) {
+/** Runs the requested checks and keeps the receiver alive until they finish. */
+private fun BroadcastReceiver.tickAsync(context: Context, reason: String, activity: Boolean = true, usage: Boolean = true) {
     val pending = goAsync()
     receiverScope.launch {
         try {
-            Engine.tick(context, reason)
+            if (activity) ActivityEngine.tick(context, reason)
+            if (usage) UsageEngine.tick(context, reason)
         } finally {
             pending.finish()
         }
@@ -76,7 +102,12 @@ private fun BroadcastReceiver.tickAsync(context: Context, reason: String) {
 }
 
 class AlarmReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = tickAsync(context, "alarm")
+    companion object { const val EXTRA_WHICH = "which" }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val which = intent.getIntExtra(EXTRA_WHICH, 0)
+        tickAsync(context, "alarm", activity = which == 0, usage = which == 1)
+    }
 }
 
 /** Re-arms the schedule after reboot, app update, or a clock/time zone change. */
@@ -89,7 +120,8 @@ class SystemEventReceiver : BroadcastReceiver() {
 
 class TickWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        Engine.tick(applicationContext, "worker")
+        ActivityEngine.tick(applicationContext, "worker")
+        UsageEngine.tick(applicationContext, "worker")
         return Result.success()
     }
 }

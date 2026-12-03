@@ -5,7 +5,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.YearMonth
 
-data class LockState(
+data class ActivityLockState(
     val locked: Boolean = false,
     /** IST date on which the current lock started. */
     val lockedOn: LocalDate? = null,
@@ -24,11 +24,11 @@ data class LockState(
  *   goals are met, or yesterday's turn out to be met after a late data sync.
  * - A cheat day (3 per IST calendar month) unlocks for the rest of that IST day.
  */
-object LockRules {
+object ActivityLockRules {
     val CHECK_TIME: LocalTime = LocalTime.of(4, 0)
     const val CHEATS_PER_MONTH = 3
 
-    fun cheatsLeft(state: LockState, month: YearMonth): Int =
+    fun cheatsLeft(state: ActivityLockState, month: YearMonth): Int =
         (CHEATS_PER_MONTH - state.cheatDates.count { YearMonth.from(it) == month }).coerceAtLeast(0)
 
     /**
@@ -37,10 +37,10 @@ object LockRules {
      */
     suspend fun evaluate(
         now: LocalDateTime,
-        state: LockState,
+        state: ActivityLockState,
         goalsFor: (LocalDate) -> List<Goal>,
         isMet: suspend (LocalDate, List<Goal>) -> Boolean,
-    ): LockState {
+    ): ActivityLockState {
         val today = now.toLocalDate()
         val yesterday = today.minusDays(1)
         val cheatToday = today in state.cheatDates
@@ -75,7 +75,7 @@ object LockRules {
     }
 
     /** Uses a cheat day. Returns null if not locked or none are left this month. */
-    fun useCheat(now: LocalDateTime, state: LockState): LockState? {
+    fun useCheat(now: LocalDateTime, state: ActivityLockState): ActivityLockState? {
         val today = now.toLocalDate()
         if (!state.locked) return null
         if (cheatsLeft(state, YearMonth.from(today)) <= 0) return null

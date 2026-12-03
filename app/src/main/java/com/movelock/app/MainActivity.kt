@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     private val timeFmt = DateTimeFormatter.ofPattern("h:mm a")
     private lateinit var reader: HealthReader
     private lateinit var store: Store
+    private lateinit var limits: AppLimitsSection
     private val goalRows = mutableMapOf<GoalType, Pair<CheckBox, EditText>>()
 
     private val requestHealthPermissions =
@@ -49,6 +50,7 @@ class MainActivity : AppCompatActivity() {
         reader = HealthReader(this)
         store = Store(this)
         buildGoalRows()
+        limits = AppLimitsSection(this)
 
         findViewById<Button>(R.id.btnHealth).setOnClickListener { onHealthButton() }
         findViewById<Button>(R.id.btnA11y).setOnClickListener {
@@ -58,6 +60,9 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= 31) {
                 startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
             }
+        }
+        findViewById<Button>(R.id.btnUsage).setOnClickListener {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
         findViewById<Button>(R.id.btnBattery).setOnClickListener { requestBatteryExemption() }
         findViewById<Button>(R.id.btnRefresh).setOnClickListener { refreshAll(runTick = true) }
@@ -141,6 +146,11 @@ class MainActivity : AppCompatActivity() {
             R.id.alarmStatus, R.id.btnAlarm, alarms,
             getString(if (alarms) R.string.alarm_ok else R.string.alarm_off), R.string.allow,
         )
+        val usageAccess = UsageReader(this).hasAccess()
+        setRow(
+            R.id.usageStatus, R.id.btnUsage, usageAccess,
+            getString(if (usageAccess) R.string.usage_ok else R.string.usage_off), R.string.open_settings,
+        )
         val battery = isBatteryExempt()
         setRow(
             R.id.batteryStatus, R.id.btnBattery, battery,
@@ -175,7 +185,7 @@ class MainActivity : AppCompatActivity() {
         loadGoalsIntoForm()
     }
 
-    /** Shows the newest plan (what will apply from tomorrow). */
+    /** Shows the newest plan (the one that applies furthest ahead). */
     private fun loadGoalsIntoForm() {
         val latest = store.plans.maxByOrNull { it.from }?.goals.orEmpty().associateBy { it.type }
         goalRows.forEach { (type, views) ->
@@ -200,12 +210,12 @@ class MainActivity : AppCompatActivity() {
             }
             goals += Goal(type, target)
         }
-        val tomorrow = Ist.today().plusDays(1)
+        val from = DatedPlans.effectiveDate(Ist.today())
         AlertDialog.Builder(this)
             .setTitle(R.string.save_goals_title)
             .setMessage(
-                if (goals.isEmpty()) getString(R.string.save_goals_empty, tomorrow.format(dateFmt))
-                else getString(R.string.save_goals_message, tomorrow.format(dateFmt)),
+                if (goals.isEmpty()) getString(R.string.save_goals_empty, from.format(dateFmt))
+                else getString(R.string.save_goals_message, from.format(dateFmt)),
             )
             .setPositiveButton(R.string.save) { _, _ ->
                 store.plans = GoalPlans.withEdit(store.plans, Ist.today(), goals)
@@ -220,9 +230,13 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshAll(runTick: Boolean) {
         lifecycleScope.launch {
-            if (runTick) withContext(Dispatchers.Default) { Engine.tick(this@MainActivity, "app") }
+            if (runTick) withContext(Dispatchers.Default) {
+                ActivityEngine.tick(this@MainActivity, "app")
+                UsageEngine.tick(this@MainActivity, "app")
+            }
             renderSetup()
             renderStatus()
+            limits.render(store.state.locked || UsageEngine.isLocked(this@MainActivity))
         }
     }
 
@@ -275,6 +289,6 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnSaveGoals).isEnabled = !locked
 
         findViewById<TextView>(R.id.cheatText).text =
-            getString(R.string.cheat_status, Engine.cheatsLeftThisMonth(this), LockRules.CHEATS_PER_MONTH)
+            getString(R.string.cheat_status, ActivityEngine.cheatsLeftThisMonth(this), ActivityLockRules.CHEATS_PER_MONTH)
     }
 }

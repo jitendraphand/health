@@ -33,6 +33,8 @@
             <TextView android:id="@+id/a11yHint" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/a11y_hint" android:textAppearance="?attr/textAppearanceBodySmall" />
             <TextView android:id="@+id/alarmStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp" />
             <Button android:id="@+id/btnAlarm" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/usageStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp" />
+            <Button android:id="@+id/btnUsage" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" />
             <TextView android:id="@+id/batteryStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp" />
             <Button android:id="@+id/btnBattery" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" />
         </LinearLayout>
@@ -59,6 +61,20 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/cheat_days" android:textAppearance="?attr/textAppearanceTitleMedium" />
             <TextView android:id="@+id/cheatText" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="6dp" />
+        </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView style="@style/Widget.Material3.CardView.Outlined" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/app_limits" android:textAppearance="?attr/textAppearanceTitleMedium" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="4dp" android:text="@string/app_limits_intro" android:textAppearance="?attr/textAppearanceBodySmall" />
+            <TextView android:id="@+id/limitsNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="4dp" android:textAppearance="?attr/textAppearanceBodySmall" />
+            <LinearLayout android:id="@+id/limitsContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="8dp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/btnAddApp" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:text="@string/add_app" />
+                <Button android:id="@+id/btnSaveLimits" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/save_limits" />
+            </LinearLayout>
+            <TextView android:id="@+id/usageCheatText" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="8dp" />
         </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

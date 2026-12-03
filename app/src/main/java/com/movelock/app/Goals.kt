@@ -27,21 +27,11 @@ data class GoalPlan(val from: LocalDate, val goals: List<Goal>)
 object GoalPlans {
     /** The goals in force on [date]. Empty if none have been set up for that date. */
     fun goalsFor(plans: List<GoalPlan>, date: LocalDate): List<Goal> =
-        plans.filter { !it.from.isAfter(date) }.maxByOrNull { it.from }?.goals ?: emptyList()
+        DatedPlans.valueFor(plans, date, GoalPlan::from)?.goals ?: emptyList()
 
-    /**
-     * Saves new goals. Changes never affect the current IST day: they take effect
-     * from tomorrow. Plans no longer needed for yesterday/today are pruned.
-     */
-    fun withEdit(plans: List<GoalPlan>, today: LocalDate, goals: List<Goal>): List<GoalPlan> {
-        val tomorrow = today.plusDays(1)
-        val yesterday = today.minusDays(1)
-        val kept = plans.filter { it.from.isBefore(tomorrow) }
-        // Keep the plan covering yesterday and anything newer than it.
-        val baseline = kept.filter { !it.from.isAfter(yesterday) }.maxByOrNull { it.from }
-        val pruned = kept.filter { baseline == null || !it.from.isBefore(baseline.from) }
-        return (pruned + GoalPlan(tomorrow, goals)).sortedBy { it.from }
-    }
+    /** Saves new goals; they apply from the day after tomorrow (see [DatedPlans]). */
+    fun withEdit(plans: List<GoalPlan>, today: LocalDate, goals: List<Goal>): List<GoalPlan> =
+        DatedPlans.withEdit(plans, today, GoalPlan::from) { GoalPlan(it, goals) }
 
     fun toJson(plans: List<GoalPlan>): String = JSONArray().apply {
         plans.forEach { p ->

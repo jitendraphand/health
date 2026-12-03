@@ -9,7 +9,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** Runs the lock rules against Health Connect data and applies the result. */
-object Engine {
+object ActivityEngine {
     private const val TAG = "MoveLock"
     private val mutex = Mutex()
 
@@ -38,7 +38,7 @@ object Engine {
         }
 
         val before = store.state
-        val after = LockRules.evaluate(
+        val after = ActivityLockRules.evaluate(
             now = now.toLocalDateTime(),
             state = before,
             goalsFor = { GoalPlans.goalsFor(plans, it) },
@@ -67,7 +67,7 @@ object Engine {
     /** Uses a cheat day if possible. Returns true on success. */
     suspend fun useCheat(context: Context): Boolean = mutex.withLock {
         val store = Store(context)
-        val updated = LockRules.useCheat(Ist.now().toLocalDateTime(), store.state) ?: return@withLock false
+        val updated = ActivityLockRules.useCheat(Ist.now().toLocalDateTime(), store.state) ?: return@withLock false
         store.state = updated
         Scheduler.scheduleNext(context.applicationContext, updated)
         LockService.refresh()
@@ -75,7 +75,7 @@ object Engine {
     }
 
     fun cheatsLeftThisMonth(context: Context): Int =
-        LockRules.cheatsLeft(Store(context).state, YearMonth.from(Ist.today()))
+        ActivityLockRules.cheatsLeft(Store(context).state, YearMonth.from(Ist.today()))
 
     fun isLocked(context: Context): Boolean = Store(context).state.locked
 

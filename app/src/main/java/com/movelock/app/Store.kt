@@ -36,8 +36,8 @@ class Store(context: Context) {
         get() = GoalPlans.fromJson(prefs.getString("plans", null))
         set(value) = prefs.edit { putString("plans", GoalPlans.toJson(value)) }
 
-    var state: LockState
-        get() = LockState(
+    var state: ActivityLockState
+        get() = ActivityLockState(
             locked = prefs.getBoolean("locked", false),
             lockedOn = prefs.getString("lockedOn", null)?.let(LocalDate::parse),
             lastCheckDay = prefs.getString("lastCheckDay", null)?.let(LocalDate::parse),

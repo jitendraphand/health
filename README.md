@@ -1,9 +1,16 @@
 # MoveLock
 
-A personal Android app that locks the phone when yesterday's physical-activity goals
-(read from Health Connect) weren't met, and keeps it locked until today's goals are met.
+A personal Android app with two separate locks:
 
-## Rules
+1. **Activity lock:** locks the phone when yesterday's physical-activity goals (read from Health Connect)
+   weren't met, until today's goals are met.
+2. **App usage lock:** if any chosen app goes over its daily limit, the phone locks that night
+   from 10:15 PM to 3:00 AM IST, with only phone calls allowed.
+
+The two have separate rules, settings, cheat days and code (`ActivityLockRules` / `UsageLockRules`).
+If both apply at once, the activity lock is shown, because it's stricter.
+
+## Activity lock rules
 
 - **Goals:** pick any of steps, exercise minutes, active calories, distance (km) and floors climbed.
   *All* selected goals must be met.
@@ -14,13 +21,25 @@ A personal Android app that locks the phone when yesterday's physical-activity g
   **all of today's goals** are met, or yesterday's turn out to be met after a late sync from a watch or Fit app.
 - **Cheat days:** the lock screen shows **"Use cheat day (N left)"**. You get 3 per IST calendar month.
   Using one unlocks the phone for the rest of that IST day.
-- **Goal changes** are blocked while locked. When unlocked, changes apply **from tomorrow** (IST),
-  so goals can never be lowered to escape a lock. New goals also start from tomorrow.
+- **Goal changes** are blocked while locked. When unlocked, changes apply **from the day after tomorrow**
+  (IST), so goals can never be lowered to escape a lock. A change already waiting for tomorrow is kept.
 - **IST only:** every date and time is in `Asia/Kolkata`, whatever the phone's time zone. On Android 13+ the
   app uses network time, so changing the phone's clock doesn't move the schedule either.
 - **If the phone is off or asleep at 04:00:** the check runs as soon as the phone is awake.
 - **No allow-list:** everything is blocked, including incoming calls. The lock screen keeps an
   **Emergency call** button, which opens the phone dialer only. Leaving the dialer brings the lock back.
+
+## App usage lock rules
+
+- **Limits:** pick apps and give each a daily limit in minutes. Time is counted per IST day (00:00–24:00).
+- **Going over:** if any app reaches its limit on a day, the phone locks **that night, 10:15 PM–3:00 AM IST**.
+  Going over during the night window locks at once. The next day starts fresh.
+- **During the night lock:** everything is blocked except **phone calls**. The lock screen's **Phone**
+  button opens the dialer, and incoming and ongoing call screens stay usable.
+- **Night cheat days:** 3 per IST calendar month, **separate** from the activity cheat days.
+  Using one lifts that night's lock.
+- **Usage access off:** if usage access is turned off, any day with limits counts as over the limit.
+- **Limit changes** follow the goal rules: blocked while locked; apply from the day after tomorrow.
 
 ## Install and set up
 
@@ -30,11 +49,12 @@ A personal Android app that locks the phone when yesterday's physical-activity g
    - **Lock service:** tap *Open settings* → Accessibility → *MoveLock phone lock* → turn on.
      If the switch is greyed out (Android 13+ blocks this for sideloaded apps): Settings → Apps → MoveLock →
      ⋮ (top right) → **Allow restricted settings**, then turn it on.
+   - **Usage access** (for app limits): tap *Open settings* and turn on MoveLock.
    - **Exact alarms** and **battery optimisation:** tap *Allow*.
 3. Make sure something writes your activity to Health Connect (Google Fit, Samsung Health, Fitbit, your watch's app),
    and that it's connected in the Health Connect app.
-4. Choose goals and tap **Save goals**. They start from tomorrow, so the first possible lock is
-   the morning after that.
+4. Choose goals and tap **Save goals**, and add app limits and tap **Save limits**.
+   Both start from the day after tomorrow.
 5. Tap **Preview lock screen** to see the lock for 15 seconds.
 
 ## Known limits (option 1: accessibility overlay)
@@ -57,15 +77,19 @@ Requirements: JDK 17+, Android SDK (platform 36).
 ./gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The lock rules are in `LockRules.kt` with no Android dependencies, and are covered by `LockRulesTest.kt`.
+Both sets of rules have no Android dependencies and are covered by `ActivityLockRulesTest.kt` and `UsageLockRulesTest.kt`.
 
 | File | Purpose |
 |---|---|
-| `LockRules.kt` | When to lock, unlock, and use cheat days (pure logic) |
-| `Goals.kt` | Goal types and goal plans (edits apply from tomorrow) |
-| `Engine.kt` | Reads Health Connect, applies the rules, saves state |
+| `ActivityLockRules.kt` | Activity lock: when to lock, unlock, use cheat days (pure logic) |
+| `UsageLockRules.kt` | Usage lock: limits, night window, night cheat days, foreground-time maths (pure logic) |
+| `DatedPlans.kt` | Settings changes apply from the day after tomorrow |
+| `Goals.kt` | Goal types and goal plans |
+| `ActivityEngine.kt` | Reads Health Connect, applies the activity rules |
+| `UsageEngine.kt` | Reads app usage, applies the usage rules (separate storage) |
+| `AppLimitsSection.kt` | App limits part of the main screen |
 | `HealthReader.kt` | Health Connect aggregation queries |
-| `Scheduler.kt` | 04:00 IST exact alarm, 15-minute re-checks, boot/time-change handling |
-| `LockService.kt` | Accessibility service that draws the full-screen lock |
+| `Scheduler.kt` | Separate alarms per lock (04:00; 22:15/03:00 IST), 15-minute re-checks, boot/time-change handling |
+| `LockService.kt` | Accessibility service that draws the full-screen lock in activity or night mode |
 | `MainActivity.kt` | Setup, goals, progress, cheat-day count |
 | `Ist.kt` | IST clock (network time where available) |
