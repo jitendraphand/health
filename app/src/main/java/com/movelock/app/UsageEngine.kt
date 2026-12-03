@@ -36,6 +36,15 @@ class UsageStore(context: Context) {
             putStringSet("cheatNights", s.cheatNights.map(LocalDate::toString).toSet())
         }
 
+    /** Keys of alerts already shown (see [UsageLockRules.Alert]); only the last few days are kept. */
+    var sentAlerts: Set<String>
+        get() = prefs.getStringSet("sentAlerts", emptySet())!!
+        set(v) {
+            val keepFrom = Ist.today().minusDays(2)
+            val kept = v.filter { k -> runCatching { !LocalDate.parse(k.substringBefore('|')).isBefore(keepFrom) }.getOrDefault(false) }
+            prefs.edit { putStringSet("sentAlerts", kept.toSet()) }
+        }
+
     /** Today's minutes per package, for display. */
     var todayUsage: Pair<LocalDate, Map<String, Long>>?
         get() = runCatching {
@@ -120,6 +129,18 @@ object UsageEngine {
         }
 
         store.state = s
+
+        // Warning notifications (shown once each).
+        val sent = store.sentAlerts
+        val alerts = buildList {
+            if (todayMinutes != null) addAll(UsageLockRules.usageAlerts(today, LimitPlans.limitsFor(plans, today), todayMinutes, sent))
+            UsageLockRules.nightSoonAlert(now, s, sent)?.let(::add)
+        }
+        if (alerts.isNotEmpty()) {
+            alerts.forEach { Notifier.show(ctx, it) }
+            store.sentAlerts = sent + alerts.map { it.key }
+        }
+
         Log.i(TAG, "usage tick($reason) lockedNow=${UsageLockRules.isLocked(now, s)}")
         Scheduler.scheduleUsageNext(ctx)
         LockService.refresh()

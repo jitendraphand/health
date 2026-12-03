@@ -93,4 +93,15 @@
     <string name="an_app">An app</string>
     <string name="night_cheat_button">Use night cheat day (%1$d left)</string>
     <string name="phone_calls">Phone</string>
+
+    <!-- App limit notifications -->
+    <string name="notif_ok">Notifications allowed (app-limit warnings)</string>
+    <string name="notif_off">Notifications off. You won\'t be warned before an app reaches its limit.</string>
+    <string name="notif_channel">App limit warnings</string>
+    <string name="notif_warning_title">%1$s: %2$d min left today</string>
+    <string name="notif_warning_text">If it reaches its daily limit, the phone locks tonight from 10:15 PM to 3:00 AM IST.</string>
+    <string name="notif_reached_title">%1$s reached its daily limit</string>
+    <string name="notif_reached_text">The phone will lock tonight from 10:15 PM to 3:00 AM IST. Only phone calls will work.</string>
+    <string name="notif_night_title">Night lock starts at 10:15 PM</string>
+    <string name="notif_night_text">An app went over its limit today. From 10:15 PM to 3:00 AM IST only phone calls will work.</string>
 </resources>

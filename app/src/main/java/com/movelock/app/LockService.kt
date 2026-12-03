@@ -163,9 +163,12 @@ class LockService : AccessibilityService() {
         if (Store(this).state.locked && activityStale) {
             scope.launch(Dispatchers.Default) { ActivityEngine.tick(this@LockService, "service-stale") }
         }
-        // In the night window, re-check usage every minute so going over a limit locks at once.
+        // Re-check usage every minute while a limited app is open (for timely warnings), and in the
+        // night window (so going over a limit locks at once).
         val now = Ist.now().toLocalDateTime()
-        if (UsageLockRules.nightOf(now) != null && !UsageEngine.isLocked(this)) {
+        val inLimitedApp = foregroundPkg != null &&
+            LimitPlans.limitsFor(UsageStore(this).plans, now.toLocalDate()).any { it.packageName == foregroundPkg }
+        if (inLimitedApp || (UsageLockRules.nightOf(now) != null && !UsageEngine.isLocked(this))) {
             scope.launch(Dispatchers.Default) { UsageEngine.tick(this@LockService, "service-night") }
         }
     }

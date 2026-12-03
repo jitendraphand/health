@@ -83,6 +83,39 @@ class UsageLockRulesTest {
         assertEquals(plans, LimitPlans.fromJson(LimitPlans.toJson(plans)))
     }
 
+    // ---- Warning notifications ----
+
+    @Test fun warnsAtFiveMinutesLeftThenOnceAtLimit() {
+        val limits = listOf(insta)
+        assertTrue(UsageLockRules.usageAlerts(d, limits, mapOf(insta.packageName to 39L), emptySet()).isEmpty())
+        val warn = UsageLockRules.usageAlerts(d, limits, mapOf(insta.packageName to 40L), emptySet()).single()
+        assertEquals(UsageLockRules.AlertKind.WARNING, warn.kind)
+        assertEquals(5L, warn.minutesLeft)
+        // Already shown: not repeated.
+        assertTrue(UsageLockRules.usageAlerts(d, limits, mapOf(insta.packageName to 42L), setOf(warn.key)).isEmpty())
+        val reached = UsageLockRules.usageAlerts(d, limits, mapOf(insta.packageName to 45L), setOf(warn.key)).single()
+        assertEquals(UsageLockRules.AlertKind.REACHED, reached.kind)
+        assertTrue(UsageLockRules.usageAlerts(d, limits, mapOf(insta.packageName to 60L), setOf(warn.key, reached.key)).isEmpty())
+        // Next day: fresh.
+        assertEquals(1, UsageLockRules.usageAlerts(d.plusDays(1), limits, mapOf(insta.packageName to 41L), setOf(warn.key)).size)
+    }
+
+    @Test fun noFiveMinuteWarningForTinyLimits() {
+        val tiny = AppLimit("x", "X", 5)
+        assertTrue(UsageLockRules.usageAlerts(d, listOf(tiny), mapOf("x" to 3L), emptySet()).isEmpty())
+    }
+
+    @Test fun nightReminderBetween2200And2215Only() {
+        val s = UsageLockRules.record(UsageLockState(), d, "Instagram", d)
+        assertNull(UsageLockRules.nightSoonAlert(at(d, 21, 59), s, emptySet()))
+        val a = UsageLockRules.nightSoonAlert(at(d, 22, 0), s, emptySet())!!
+        assertNull(UsageLockRules.nightSoonAlert(at(d, 22, 5), s, setOf(a.key)))
+        assertNull(UsageLockRules.nightSoonAlert(at(d, 22, 15), s, emptySet()))
+        assertNull(UsageLockRules.nightSoonAlert(at(d, 22, 5), UsageLockState(), emptySet()))
+        val cheated = s.copy(cheatNights = setOf(d))
+        assertNull(UsageLockRules.nightSoonAlert(at(d, 22, 5), cheated, emptySet()))
+    }
+
     // ---- Foreground time maths ----
     private val min = 60_000L
     private fun ev(t: Long, pkg: String, kind: UsageEvent.Kind, cls: String = "Main") = UsageEvent(t, pkg, cls, kind)

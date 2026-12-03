@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 /**
  * Scheduling for both locks, so checks still happen in Doze. Each lock has its own alarm:
  * - activity lock: next 04:00 IST when unlocked, every 15 minutes while locked;
- * - usage lock: 22:15 IST (night starts), 03:00 IST (night ends), and every 15 minutes in between.
+ * - usage lock: 22:00 IST (reminder), 22:15 IST (night starts), 03:00 IST (night ends), every 15 minutes in between.
  * A 15-minute WorkManager job runs both as a backup.
  */
 object Scheduler {
@@ -59,6 +59,8 @@ object Scheduler {
                 val endDay = if (t < UsageLockRules.NIGHT_END) today else today.plusDays(1)
                 minOf(now.toInstant().plus(LOCKED_INTERVAL), Ist.at(endDay, UsageLockRules.NIGHT_END).plusSeconds(5))
             }
+            // 22:00 reminder ("night lock starts at 10:15 PM"), then 22:15 lock.
+            t < UsageLockRules.NIGHT_WARNING -> Ist.at(today, UsageLockRules.NIGHT_WARNING)
             else -> Ist.at(today, UsageLockRules.NIGHT_START)
         }
         setAlarm(context, ALARM_USAGE, next)

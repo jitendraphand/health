@@ -35,6 +35,8 @@
             <Button android:id="@+id/btnAlarm" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" />
             <TextView android:id="@+id/usageStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp" />
             <Button android:id="@+id/btnUsage" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/notifStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp" />
+            <Button android:id="@+id/btnNotif" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" />
             <TextView android:id="@+id/batteryStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp" />
             <Button android:id="@+id/btnBattery" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" />
         </LinearLayout>

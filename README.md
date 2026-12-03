@@ -38,6 +38,8 @@ If both apply at once, the activity lock is shown, because it's stricter.
   button opens the dialer, and incoming and ongoing call screens stay usable.
 - **Night cheat days:** 3 per IST calendar month, **separate** from the activity cheat days.
   Using one lifts that night's lock.
+- **Warnings (notifications):** when an app has 5 minutes left, when it reaches its limit, and at 10:00 PM
+  if the night lock is coming. Each is shown once per day.
 - **Usage access off:** if usage access is turned off, any day with limits counts as over the limit.
 - **Limit changes** follow the goal rules: blocked while locked; apply from the day after tomorrow.
 
@@ -50,6 +52,7 @@ If both apply at once, the activity lock is shown, because it's stricter.
      If the switch is greyed out (Android 13+ blocks this for sideloaded apps): Settings → Apps → MoveLock →
      ⋮ (top right) → **Allow restricted settings**, then turn it on.
    - **Usage access** (for app limits): tap *Open settings* and turn on MoveLock.
+   - **Notifications** (app-limit warnings): tap *Allow*.
    - **Exact alarms** and **battery optimisation:** tap *Allow*.
 3. Make sure something writes your activity to Health Connect (Google Fit, Samsung Health, Fitbit, your watch's app),
    and that it's connected in the Health Connect app.
@@ -67,6 +70,33 @@ This is deliberately hard to bypass on impulse, but someone determined with phys
 - Factory reset.
 
 A stronger version (Device Owner + Lock Task mode) can close most of these. See the project discussion.
+
+## Getting new versions
+
+Every push to `main` runs the tests and builds an APK signed with the permanent MoveLock key
+(`.github/workflows/release.yml`). Download it from the repository's **Releases** page. It installs
+over earlier versions as an update, keeping your goals, limits and cheat-day history.
+
+### Permanent signing key (one-time setup)
+
+The key is not in this repository (it's public). CI needs two repository secrets,
+set in GitHub → this repo → Settings → Secrets and variables → Actions → New repository secret:
+
+| Secret | Value |
+|---|---|
+| `MOVELOCK_KEYSTORE_B64` | contents of `movelock-release.p12.base64.txt` |
+| `MOVELOCK_KEYSTORE_PASSWORD` | contents of `password.txt` |
+
+Keep `movelock-release.p12` and its password somewhere safe (for example a password manager).
+If the key is lost, the next build can't update the installed app: it has to be uninstalled first, losing its data.
+
+To build signed locally:
+
+```bash
+export MOVELOCK_KEYSTORE=/path/to/movelock-release.p12
+export MOVELOCK_KEYSTORE_PASSWORD=...
+./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
+```
 
 ## Build
 
@@ -90,6 +120,7 @@ Both sets of rules have no Android dependencies and are covered by `ActivityLock
 | `AppLimitsSection.kt` | App limits part of the main screen |
 | `HealthReader.kt` | Health Connect aggregation queries |
 | `Scheduler.kt` | Separate alarms per lock (04:00; 22:15/03:00 IST), 15-minute re-checks, boot/time-change handling |
+| `Notifier.kt` | App-limit warning notifications |
 | `LockService.kt` | Accessibility service that draws the full-screen lock in activity or night mode |
 | `MainActivity.kt` | Setup, goals, progress, cheat-day count |
 | `Ist.kt` | IST clock (network time where available) |

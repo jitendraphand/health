@@ -1,0 +1,53 @@
+name: Build and release
+
+# Every push to main: run the tests, build an APK signed with the permanent key,
+# and publish it as a GitHub Release (download it from the repo's Releases page).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Unit tests
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.MOVELOCK_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Signing key missing. Add the MOVELOCK_KEYSTORE_B64 and MOVELOCK_KEYSTORE_PASSWORD repository secrets (see README)."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/movelock-release.p12"
+          echo "MOVELOCK_KEYSTORE=$RUNNER_TEMP/movelock-release.p12" >> "$GITHUB_ENV"
+
+      - name: Build signed APK
+        env:
+          MOVELOCK_KEYSTORE_PASSWORD: ${{ secrets.MOVELOCK_KEYSTORE_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          TAG="v${VERSION}-build${{ github.run_number }}"
+          cp app/build/outputs/apk/release/app-release.apk "MoveLock-${VERSION}.apk"
+          gh release create "$TAG" "MoveLock-${VERSION}.apk" \
+            --target "${{ github.sha }}" \
+            --title "MoveLock ${VERSION} (build ${{ github.run_number }})" \
+            --notes "Signed with the permanent MoveLock key. Installs over earlier versions as an update."

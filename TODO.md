@@ -8,8 +8,12 @@
 - [x] Activity lock and usage lock kept separate: own rules, storage, alarms, cheat days and tests.
 - [x] App-limit changes: blocked while locked; apply from the day after tomorrow.
 
+## Done in 1.2
+- [x] Warning notifications: 5 minutes left, limit reached, and a 10:00 PM reminder before the night lock.
+- [x] Permanent signing key (same key as 1.0/1.1, so no reinstall), kept out of the repo.
+- [x] CI: every push to `main` builds a signed APK and publishes it as a GitHub Release.
+- [x] Code moved to `main`.
+
 ## Next
-- [ ] Warning notification before an app reaches its limit (for example at 5 minutes left), and when the night lock is coming.
-- [ ] Permanent signing key so future builds always install as updates. The repo is public, so the key stays out of it.
-- [ ] Decide whether this branch is pushed to `main`.
+- [ ] Add the two signing secrets in GitHub (see README) so CI releases work.
 - [ ] Feedback from testing on the phone (add items here).

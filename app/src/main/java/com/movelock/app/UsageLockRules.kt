@@ -167,6 +167,42 @@ object UsageLockRules {
         return s.copy(exceededDays = days, exceededBy = by)
     }
 
+    // ---- Warning notifications ----
+
+    const val WARN_MINUTES_LEFT = 5L
+    val NIGHT_WARNING: LocalTime = LocalTime.of(22, 0)
+
+    enum class AlertKind { WARNING, REACHED, NIGHT_SOON }
+
+    /** [key] is unique per day and event, so each alert is shown once. */
+    data class Alert(val key: String, val kind: AlertKind, val label: String, val minutesLeft: Long = 0)
+
+    /**
+     * Alerts not yet shown for [day]: a warning when an app has [WARN_MINUTES_LEFT] or fewer minutes left,
+     * and a notice when it reaches its limit (which replaces the warning).
+     */
+    fun usageAlerts(day: LocalDate, limits: List<AppLimit>, usageMinutes: Map<String, Long>, sent: Set<String>): List<Alert> =
+        limits.mapNotNull { l ->
+            val used = usageMinutes[l.packageName] ?: 0L
+            val left = l.minutes - used
+            when {
+                left <= 0 -> Alert("$day|${l.packageName}|reached", AlertKind.REACHED, l.label)
+                l.minutes > WARN_MINUTES_LEFT && left <= WARN_MINUTES_LEFT ->
+                    Alert("$day|${l.packageName}|warn", AlertKind.WARNING, l.label, left)
+                else -> null
+            }
+        }.filter { it.key !in sent }
+
+    /** From 22:00 to 22:15 IST, a reminder that tonight's lock is about to start. */
+    fun nightSoonAlert(now: LocalDateTime, s: UsageLockState, sent: Set<String>): Alert? {
+        val t = now.toLocalTime()
+        if (t.isBefore(NIGHT_WARNING) || !t.isBefore(NIGHT_START)) return null
+        val today = now.toLocalDate()
+        if (today !in s.exceededDays || today in s.cheatNights) return null
+        val key = "$today|night"
+        return if (key in sent) null else Alert(key, AlertKind.NIGHT_SOON, s.exceededBy[today] ?: "")
+    }
+
     /** Uses a night cheat day for the current night. Null if not locked or none left. */
     fun useCheat(now: LocalDateTime, s: UsageLockState): UsageLockState? {
         if (!isLocked(now, s)) return null

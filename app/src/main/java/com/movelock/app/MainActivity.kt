@@ -44,6 +44,19 @@ class MainActivity : AppCompatActivity() {
             refreshAll(runTick = true)
         }
 
+    private val requestNotifications =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) {
+                // Denied before (or "don't ask again"): open the app's notification settings instead.
+                runCatching {
+                    startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                    )
+                }
+            }
+            refreshAll(runTick = false)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -63,6 +76,10 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btnUsage).setOnClickListener {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        }
+        findViewById<Button>(R.id.btnNotif).setOnClickListener {
+            if (Build.VERSION.SDK_INT >= 33) requestNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            else startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
         }
         findViewById<Button>(R.id.btnBattery).setOnClickListener { requestBatteryExemption() }
         findViewById<Button>(R.id.btnRefresh).setOnClickListener { refreshAll(runTick = true) }
@@ -150,6 +167,11 @@ class MainActivity : AppCompatActivity() {
         setRow(
             R.id.usageStatus, R.id.btnUsage, usageAccess,
             getString(if (usageAccess) R.string.usage_ok else R.string.usage_off), R.string.open_settings,
+        )
+        val notif = Notifier.canNotify(this)
+        setRow(
+            R.id.notifStatus, R.id.btnNotif, notif,
+            getString(if (notif) R.string.notif_ok else R.string.notif_off), R.string.allow,
         )
         val battery = isBatteryExempt()
         setRow(
