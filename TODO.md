@@ -14,6 +14,11 @@
 - [x] CI: every push to `main` builds a signed APK and publishes it as a GitHub Release.
 - [x] Code moved to `main`.
 
+## Done in 1.3
+- [x] Fix app usage overcount (Instagram showed 1212 min instead of ~15): an app's time now stops
+      as soon as another app opens.
+- [x] Looser app limits (remove app / raise minutes) take 7 days and need a typed confirmation.
+- [x] Signing key committed in `signing/`, so CI needs no secrets.
+
 ## Next
-- [ ] Add the two signing secrets in GitHub (see README) so CI releases work.
 - [ ] Feedback from testing on the phone (add items here).

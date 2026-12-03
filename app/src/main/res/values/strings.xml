@@ -67,9 +67,9 @@
     <string name="usage_off">Usage access needed for app limits. Turn on MoveLock in Usage access.</string>
     <string name="app_limits">App usage lock</string>
     <string name="app_limits_intro">If any app below goes over its daily limit (IST day), the phone locks that night from 10:15 PM to 3:00 AM IST. Only phone calls work during the night lock.</string>
-    <string name="limits_note">Changes apply from the day after tomorrow (IST).</string>
-    <string name="limits_pending">New limits saved; they apply from %1$s.</string>
-    <string name="limits_unsaved">Unsaved changes. Tap Save limits; they apply from the day after tomorrow (IST).</string>
+    <string name="limits_note">Stricter limits apply from the day after tomorrow (IST). Looser limits (removing an app or raising its minutes) take 7 days.</string>
+    <string name="limits_pending">Saved changes take effect on: %1$s. Looser limits take 7 days.</string>
+    <string name="limits_unsaved">Unsaved changes. Tap Save limits.</string>
     <string name="limits_locked">App limits can\'t be changed while the phone is locked.</string>
     <string name="limits_need_access">Turn on Usage access in Setup. Without it, any day with limits counts as over the limit.</string>
     <string name="limits_empty">No app limits.</string>
@@ -86,6 +86,10 @@
     <string name="save_limits_title">Save app limits?</string>
     <string name="save_limits_message">These limits will apply from %1$s (IST). Today\'s and tomorrow\'s limits stay as they are.</string>
     <string name="limits_saved">App limits saved</string>
+    <string name="loosen_title">Loosen app limits?</string>
+    <string name="loosen_message">This removes or raises the limit for: %1$s.\n\nThat change only starts on %2$s (%3$d days from today). Until then the current, stricter limit stays.\n\nTo confirm, type:\n%4$s</string>
+    <string name="loosen_phrase">I choose more screen time over my goals</string>
+    <string name="loosen_mismatch">Type the sentence exactly as shown</string>
     <string name="usage_cheat_status">%1$d of %2$d night cheat days left this month (IST calendar month). These are separate from activity cheat days.</string>
     <string name="night_lock_title">Night lock</string>
     <string name="night_lock_subtitle">%1$s went over its daily limit. The phone is locked until 3:00 AM IST. Phone calls still work.</string>

@@ -41,7 +41,9 @@ If both apply at once, the activity lock is shown, because it's stricter.
 - **Warnings (notifications):** when an app has 5 minutes left, when it reaches its limit, and at 10:00 PM
   if the night lock is coming. Each is shown once per day.
 - **Usage access off:** if usage access is turned off, any day with limits counts as over the limit.
-- **Limit changes** follow the goal rules: blocked while locked; apply from the day after tomorrow.
+- **Limit changes** are blocked while locked. Stricter limits (adding an app, fewer minutes) apply from the
+  day after tomorrow. Looser limits (removing an app, more minutes) take **7 days** and need a typed
+  confirmation sentence; until then the stricter limit stays.
 
 ## Install and set up
 
@@ -77,26 +79,11 @@ Every push to `main` runs the tests and builds an APK signed with the permanent 
 (`.github/workflows/release.yml`). Download it from the repository's **Releases** page. It installs
 over earlier versions as an update, keeping your goals, limits and cheat-day history.
 
-### Permanent signing key (one-time setup)
+### Permanent signing key
 
-The key is not in this repository (it's public). CI needs two repository secrets,
-set in GitHub → this repo → Settings → Secrets and variables → Actions → New repository secret:
-
-| Secret | Value |
-|---|---|
-| `MOVELOCK_KEYSTORE_B64` | contents of `movelock-release.p12.base64.txt` |
-| `MOVELOCK_KEYSTORE_PASSWORD` | contents of `password.txt` |
-
-Keep `movelock-release.p12` and its password somewhere safe (for example a password manager).
-If the key is lost, the next build can't update the installed app: it has to be uninstalled first, losing its data.
-
-To build signed locally:
-
-```bash
-export MOVELOCK_KEYSTORE=/path/to/movelock-release.p12
-export MOVELOCK_KEYSTORE_PASSWORD=...
-./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
-```
+The key is in `signing/` (`movelock-release.p12`, alias `movelock`, password in `signing/password.txt`).
+It's committed on purpose for this personal project, so any machine or CI run can build updates.
+Every build, local or CI, is signed with it automatically. Keep a backup copy elsewhere too.
 
 ## Build
 
@@ -104,7 +91,7 @@ Requirements: JDK 17+, Android SDK (platform 36).
 
 ```bash
 ./gradlew testDebugUnitTest   # rules unit tests
-./gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk (signed)
 ```
 
 Both sets of rules have no Android dependencies and are covered by `ActivityLockRulesTest.kt` and `UsageLockRulesTest.kt`.

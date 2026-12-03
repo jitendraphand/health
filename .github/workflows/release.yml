@@ -24,20 +24,7 @@ jobs:
       - name: Unit tests
         run: ./gradlew --no-daemon testDebugUnitTest
 
-      - name: Restore signing key
-        env:
-          KEYSTORE_B64: ${{ secrets.MOVELOCK_KEYSTORE_B64 }}
-        run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "::error::Signing key missing. Add the MOVELOCK_KEYSTORE_B64 and MOVELOCK_KEYSTORE_PASSWORD repository secrets (see README)."
-            exit 1
-          fi
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/movelock-release.p12"
-          echo "MOVELOCK_KEYSTORE=$RUNNER_TEMP/movelock-release.p12" >> "$GITHUB_ENV"
-
       - name: Build signed APK
-        env:
-          MOVELOCK_KEYSTORE_PASSWORD: ${{ secrets.MOVELOCK_KEYSTORE_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Publish release

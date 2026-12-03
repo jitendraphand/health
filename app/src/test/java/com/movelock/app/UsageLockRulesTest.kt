@@ -128,7 +128,7 @@ class UsageLockRulesTest {
     @Test fun clipsToWindowAndCountsOpenAppToEnd() {
         val e = listOf(ev(-30 * min, "a", UsageEvent.Kind.RESUMED), ev(50 * min, "b", UsageEvent.Kind.RESUMED))
         val r = UsageCalc.foregroundMillis(e, 0, 60 * min)
-        assertEquals(60 * min, r["a"])
+        assertEquals(50 * min, r["a"]) // from the window start until b opened
         assertEquals(10 * min, r["b"])
     }
 
@@ -150,5 +150,70 @@ class UsageLockRulesTest {
             ev(20 * min, "a", UsageEvent.Kind.PAUSED, "Two"),
         )
         assertEquals(20 * min, UsageCalc.foregroundMillis(e, 0, 60 * min)["a"])
+    }
+
+    @Test fun mismatchedCloseEventStopsAtNextApp() {
+        // Bug seen on a real phone: Instagram "opened" as one screen and "closed" as another,
+        // so it was counted as open all day (1212 min instead of ~15).
+        val e = listOf(
+            ev(10 * min, "insta", UsageEvent.Kind.RESUMED, "LauncherAlias"),
+            ev(25 * min, "insta", UsageEvent.Kind.PAUSED, "MainActivity"),
+            ev(25 * min, "launcher", UsageEvent.Kind.RESUMED, "Home"),
+        )
+        val r = UsageCalc.foregroundMillis(e, 0, 600 * min)
+        assertEquals(15 * min, r["insta"])
+    }
+
+    @Test fun missingCloseEventStopsAtNextApp() {
+        val e = listOf(
+            ev(0, "insta", UsageEvent.Kind.RESUMED),
+            ev(20 * min, "chrome", UsageEvent.Kind.RESUMED),
+            ev(30 * min, "chrome", UsageEvent.Kind.PAUSED),
+        )
+        val r = UsageCalc.foregroundMillis(e, 0, 600 * min)
+        assertEquals(20 * min, r["insta"])
+        assertEquals(10 * min, r["chrome"])
+    }
+
+    // ---- Stricter limit editing ----
+
+    private val yt = AppLimit("com.google.android.youtube", "YouTube", 60)
+    private val committedPlans = listOf(LimitPlan(d.minusDays(5), listOf(insta, yt)))
+
+    @Test fun tighteningAppliesFromDayAfterTomorrow() {
+        val tighter = listOf(insta.copy(minutes = 20), yt)
+        val plans = LimitPlans.withEdit(committedPlans, d, tighter)
+        assertEquals(listOf(insta, yt), LimitPlans.limitsFor(plans, d.plusDays(1)))
+        assertEquals(tighter, LimitPlans.limitsFor(plans, d.plusDays(2)))
+        assertEquals(2, plans.size) // no delayed plan needed
+    }
+
+    @Test fun removingAnAppWaitsSevenDays() {
+        val plans = LimitPlans.withEdit(committedPlans, d, listOf(insta))
+        assertEquals(listOf(insta, yt), LimitPlans.limitsFor(plans, d.plusDays(2)))
+        assertEquals(listOf(insta, yt), LimitPlans.limitsFor(plans, d.plusDays(6)))
+        assertEquals(listOf(insta), LimitPlans.limitsFor(plans, d.plusDays(7)))
+    }
+
+    @Test fun raisingALimitWaitsSevenDaysButTighteningInSameSaveIsFast() {
+        val edit = listOf(insta.copy(minutes = 90), yt.copy(minutes = 30))
+        val plans = LimitPlans.withEdit(committedPlans, d, edit)
+        assertEquals(listOf(insta, yt.copy(minutes = 30)), LimitPlans.limitsFor(plans, d.plusDays(2)))
+        assertEquals(edit, LimitPlans.limitsFor(plans, d.plusDays(7)))
+    }
+
+    @Test fun loosenFirstThenTightenKeepsLooseningDelayed() {
+        // Loosen on day d, then add a new app on d+1: YouTube's removal must still not apply early.
+        val afterLoosen = LimitPlans.withEdit(committedPlans, d, listOf(insta))
+        val tiktok = AppLimit("tiktok", "TikTok", 10)
+        val plans = LimitPlans.withEdit(afterLoosen, d.plusDays(1), listOf(insta, tiktok))
+        assertTrue(LimitPlans.limitsFor(plans, d.plusDays(3)).any { it.packageName == yt.packageName })
+        assertTrue(LimitPlans.limitsFor(plans, d.plusDays(3)).any { it.packageName == "tiktok" })
+    }
+
+    @Test fun looseningsDetectsRemovedAndRaised() {
+        val l = LimitPlans.loosenings(listOf(insta, yt), listOf(insta.copy(minutes = 50)))
+        assertEquals(listOf(insta, yt), l)
+        assertTrue(LimitPlans.loosenings(listOf(insta), listOf(insta.copy(minutes = 10), yt)).isEmpty())
     }
 }

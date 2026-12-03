@@ -75,12 +75,13 @@ class AppLimitsSection(private val activity: AppCompatActivity) {
             container.addView(row)
         }
 
-        val pending = store.plans.filter { it.from.isAfter(today) }.maxByOrNull { it.from }
+        val pendingDates = store.plans.filter { it.from.isAfter(today) }.map { it.from }.sorted()
         note.text = when {
             anyLockActive -> activity.getString(R.string.limits_locked)
             !hasAccess -> activity.getString(R.string.limits_need_access)
             draft != latestSaved() -> activity.getString(R.string.limits_unsaved)
-            pending != null -> activity.getString(R.string.limits_pending, pending.from.format(dateFmt))
+            pendingDates.isNotEmpty() ->
+                activity.getString(R.string.limits_pending, pendingDates.joinToString(", ") { it.format(dateFmt) })
             else -> activity.getString(R.string.limits_note)
         }
         btnAdd.isEnabled = editable
@@ -131,17 +132,48 @@ class AppLimitsSection(private val activity: AppCompatActivity) {
             Toast.makeText(activity, R.string.limits_locked, Toast.LENGTH_LONG).show()
             return
         }
-        val from = DatedPlans.effectiveDate(Ist.today())
-        AlertDialog.Builder(activity)
-            .setTitle(R.string.save_limits_title)
-            .setMessage(activity.getString(R.string.save_limits_message, from.format(dateFmt)))
-            .setPositiveButton(R.string.save) { _, _ ->
-                store.plans = LimitPlans.withEdit(store.plans, Ist.today(), draft.toList())
-                draft = latestSaved()
-                Toast.makeText(activity, R.string.limits_saved, Toast.LENGTH_SHORT).show()
-                render(false)
-            }
+        val today = Ist.today()
+        val from = DatedPlans.effectiveDate(today)
+        val newLimits = draft.toList()
+        val loosened = LimitPlans.loosenings(LimitPlans.committed(store.plans, today), newLimits)
+        val commit = {
+            store.plans = LimitPlans.withEdit(store.plans, today, newLimits)
+            draft = latestSaved()
+            Toast.makeText(activity, R.string.limits_saved, Toast.LENGTH_SHORT).show()
+            render(false)
+        }
+        if (loosened.isEmpty()) {
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.save_limits_title)
+                .setMessage(activity.getString(R.string.save_limits_message, from.format(dateFmt)))
+                .setPositiveButton(R.string.save) { _, _ -> commit() }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            return
+        }
+        // Loosening: explain the delay and require typing a sentence.
+        val phrase = activity.getString(R.string.loosen_phrase)
+        val input = EditText(activity).apply { hint = phrase }
+        val names = loosened.joinToString(", ") { it.label }
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.loosen_title)
+            .setMessage(
+                activity.getString(
+                    R.string.loosen_message, names,
+                    LimitPlans.loosenDate(today).format(dateFmt), LimitPlans.LOOSEN_DELAY_DAYS, phrase,
+                ),
+            )
+            .setView(input)
+            .setPositiveButton(R.string.save, null)
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            if (input.text.toString().trim().equals(phrase, ignoreCase = true)) {
+                dialog.dismiss()
+                commit()
+            } else {
+                input.error = activity.getString(R.string.loosen_mismatch)
+            }
+        }
     }
 }

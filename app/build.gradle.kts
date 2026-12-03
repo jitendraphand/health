@@ -13,16 +13,16 @@ android {
         applicationId = "com.movelock.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
     }
 
-    // Permanent signing key, supplied from outside the repo (the repo is public):
-    //   MOVELOCK_KEYSTORE           path to the PKCS12 keystore (alias "movelock")
-    //   MOVELOCK_KEYSTORE_PASSWORD  its password
-    // CI gets these from the repository secrets. Without them, builds use the local debug key.
+    // Permanent signing key: signing/movelock-release.p12 (alias "movelock"), password in
+    // signing/password.txt. Can be overridden with MOVELOCK_KEYSTORE / MOVELOCK_KEYSTORE_PASSWORD.
     val keystorePath = System.getenv("MOVELOCK_KEYSTORE")
+        ?: rootProject.file("signing/movelock-release.p12").takeIf { it.exists() }?.path
     val keystorePassword = System.getenv("MOVELOCK_KEYSTORE_PASSWORD")
+        ?: rootProject.file("signing/password.txt").takeIf { it.exists() }?.readText()?.trim()
     val permanent = if (!keystorePath.isNullOrBlank() && !keystorePassword.isNullOrBlank()) {
         signingConfigs.create("permanent") {
             storeFile = file(keystorePath)
