@@ -26,5 +26,11 @@
 - [x] While a looser change waits, that section can't be edited and shows exactly when it takes effect.
 - [x] Settings saved by earlier versions that were only waiting to tighten now apply immediately.
 
+## Done in 1.5
+- [x] Fix app usage overcount for real (Instagram showed 1222 min at 22:20): a "closed" event logged
+      just after the next app opened was counted from midnight.
+- [x] App limits save straight away (no draft, no Save button). Remove and raising minutes go
+      straight to the 7-day typed confirmation; the app stays listed with the date it changes.
+
 ## Next
 - [ ] Feedback from testing on the phone (add items here).

@@ -74,7 +74,6 @@
             <LinearLayout android:id="@+id/limitsContainer" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="8dp" />
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
                 <Button android:id="@+id/btnAddApp" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginEnd="8dp" android:text="@string/add_app" />
-                <Button android:id="@+id/btnSaveLimits" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/save_limits" />
             </LinearLayout>
             <TextView android:id="@+id/usageCheatText" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="8dp" />
         </LinearLayout>

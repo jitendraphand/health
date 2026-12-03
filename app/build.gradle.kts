@@ -13,8 +13,8 @@ android {
         applicationId = "com.movelock.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
 
     // Permanent signing key: signing/movelock-release.p12 (alias "movelock"), password in

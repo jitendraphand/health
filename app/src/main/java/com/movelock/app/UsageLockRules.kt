@@ -96,12 +96,19 @@ object UsageCalc {
         val totals = HashMap<String, Long>()
         val openSince = HashMap<String, Long>() // package -> time its first activity resumed
         val openActivities = HashMap<String, MutableSet<String>>()
+        // Last time the app on screen changed (another app opened, or the screen went off).
+        // An app can't have been on screen continuously since before this.
+        var lastSwitch = Long.MIN_VALUE
+
+        fun add(pkg: String, from: Long, to: Long) {
+            val f = maxOf(from, startMs)
+            val t = minOf(to, endMs)
+            if (t > f) totals[pkg] = (totals[pkg] ?: 0L) + (t - f)
+        }
 
         fun close(pkg: String, at: Long) {
             val since = openSince.remove(pkg) ?: return
-            val from = maxOf(since, startMs)
-            val to = minOf(at, endMs)
-            if (to > from) totals[pkg] = (totals[pkg] ?: 0L) + (to - from)
+            add(pkg, since, at)
         }
 
         for (e in events) {
@@ -109,28 +116,33 @@ object UsageCalc {
             when (e.kind) {
                 UsageEvent.Kind.RESUMED -> {
                     // Only one app is on screen at a time: another app opening ends every other
-                    // app's time, even if its "closed" event was missing or named a different screen.
+                    // app's time, even if its "closed" event is missing, late, or names another screen.
                     openSince.keys.filter { it != e.packageName }.forEach { close(it, e.timeMs) }
                     openActivities.keys.retainAll(setOf(e.packageName))
-                    val set = openActivities.getOrPut(e.packageName) { mutableSetOf() }
-                    set += e.className ?: ""
+                    if (e.packageName !in openSince) lastSwitch = e.timeMs
+                    openActivities.getOrPut(e.packageName) { mutableSetOf() } += e.className ?: ""
                     openSince.putIfAbsent(e.packageName, e.timeMs)
                 }
                 UsageEvent.Kind.PAUSED -> {
                     val set = openActivities[e.packageName]
                     if (set == null || set.isEmpty()) {
-                        // Opened before our first event: count from the window start.
-                        if (e.timeMs > startMs) {
-                            totals[e.packageName] = (totals[e.packageName] ?: 0L) + (minOf(e.timeMs, endMs) - startMs)
-                        }
+                        // A "closed" with no "opened": either the app was open before the first event
+                        // we have, or Android logged it after the next app opened (already counted).
+                        // Count only since the last switch, never from midnight.
+                        add(e.packageName, maxOf(lastSwitch, startMs), e.timeMs)
+                        lastSwitch = e.timeMs
                         continue
                     }
                     set -= e.className ?: ""
-                    if (set.isEmpty()) close(e.packageName, e.timeMs)
+                    if (set.isEmpty()) {
+                        close(e.packageName, e.timeMs)
+                        lastSwitch = e.timeMs
+                    }
                 }
                 UsageEvent.Kind.SCREEN_OFF -> {
                     openSince.keys.toList().forEach { close(it, e.timeMs) }
                     openActivities.clear()
+                    lastSwitch = e.timeMs
                 }
             }
         }

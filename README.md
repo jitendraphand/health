@@ -42,9 +42,10 @@ If both apply at once, the activity lock is shown, because it's stricter.
 - **Warnings (notifications):** when an app has 5 minutes left, when it reaches its limit, and at 10:00 PM
   if the night lock is coming. Each is shown once per day.
 - **Usage access off:** if usage access is turned off, any day with limits counts as over the limit.
-- **Limit changes** are blocked while locked. Adding an app or lowering its minutes applies **the same day**
-  (time already used today counts). Removing an app or raising its minutes takes **7 days** and needs a typed
-  confirmation sentence. While it waits, limits can't be edited, and the screen shows when it takes effect.
+- **Limit changes** save straight away (there is no separate Save step) and are blocked while locked.
+  Adding an app or lowering its minutes applies **the same day** (time already used today counts).
+  Removing an app or raising its minutes takes **7 days** and needs a typed confirmation sentence; the app
+  stays listed with the date the change takes effect, and limits can't be edited while it waits.
 
 ## Install and set up
 
@@ -59,7 +60,7 @@ If both apply at once, the activity lock is shown, because it's stricter.
    - **Exact alarms** and **battery optimisation:** tap *Allow*.
 3. Make sure something writes your activity to Health Connect (Google Fit, Samsung Health, Fitbit, your watch's app),
    and that it's connected in the Health Connect app.
-4. Choose goals and tap **Save goals**, and add app limits and tap **Save limits**.
+4. Choose goals and tap **Save goals**, and add app limits with **Add app** (saved straight away).
    New goals and limits apply the same day.
 5. Tap **Preview lock screen** to see the lock for 15 seconds.
 

@@ -65,22 +65,18 @@
     <string name="usage_off">Usage access needed for app limits. Turn on MoveLock in Usage access.</string>
     <string name="app_limits">App usage lock</string>
     <string name="app_limits_intro">If any app below goes over its daily limit (IST day), the phone locks that night from 10:15 PM to 3:00 AM IST. Only phone calls work during the night lock.</string>
-    <string name="limits_note">Adding an app or lowering its minutes applies today. Removing an app or raising its minutes takes 7 days, and nothing can be edited while it waits.</string>
-    <string name="limits_unsaved">Unsaved changes. Tap Save limits.</string>
+    <string name="limits_note">Changes save straight away. Adding an app or lowering its minutes applies today. Removing an app or raising its minutes takes 7 days, and nothing can be edited while it waits.</string>
     <string name="limits_locked">App limits can\'t be changed while the phone is locked.</string>
     <string name="limits_need_access">Turn on Usage access in Setup. Without it, any day with limits counts as over the limit.</string>
     <string name="limits_empty">No app limits.</string>
     <string name="limit_today">Today: %1$d min</string>
     <string name="remove">Remove</string>
     <string name="add_app">Add app</string>
-    <string name="save_limits">Save limits</string>
     <string name="pick_app">Choose an app</string>
     <string name="limit_for">Daily limit for %1$s</string>
     <string name="minutes_hint">Minutes per day</string>
     <string name="minutes_invalid">Enter minutes between 1 and 1440</string>
-    <string name="save_limits_title">Save app limits?</string>
-    <string name="save_limits_message">These stricter limits apply from today (IST). Time already used today counts.</string>
-    <string name="limits_saved">App limits saved</string>
+    <string name="limits_saved">App limit saved</string>
     <string name="loosen_title">Loosen app limits?</string>
     <string name="loosen_message">Looser changes:\n%1$s\n\nThey take effect on %2$s. Until then the current, stricter values stay, and nothing here can be edited.\n\nTo confirm, type:\n%3$s</string>
     <string name="loosen_phrase">I choose more screen time over my goals</string>
@@ -103,7 +99,6 @@
     <string name="notif_reached_text">The phone will lock tonight from 10:15 PM to 3:00 AM IST. Only phone calls will work.</string>
     <string name="notif_night_title">Night lock starts at 10:15 PM</string>
     <string name="notif_night_text">An app went over its limit today. From 10:15 PM to 3:00 AM IST only phone calls will work.</string>
-    <string name="limit_not_saved">not saved yet</string>
     <string name="loosen_goals_title">Lower activity goals?</string>
     <string name="what_goals">Lower goals</string>
     <string name="what_limits">Looser app limits</string>
@@ -111,4 +106,7 @@
     <string name="loosen_pending">%1$s take effect on %2$s:</string>
     <string name="loosen_pending_locked">Editing is locked until then.</string>
     <string name="edit_blocked_pending">A looser change is waiting to take effect. Editing is locked until then.</string>
+    <string name="change">Change</string>
+    <string name="limit_change_remove">Limit ends on</string>
+    <string name="limit_change_minutes">Becomes %1$d min/day on</string>
 </resources>

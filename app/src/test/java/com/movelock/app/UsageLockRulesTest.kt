@@ -111,6 +111,29 @@ class UsageLockRulesTest {
     private val min = 60_000L
     private fun ev(t: Long, pkg: String, kind: UsageEvent.Kind, cls: String = "Main") = UsageEvent(t, pkg, cls, kind)
 
+    @Test fun closeLoggedAfterNextAppOpensDoesNotCountFromMidnight() {
+        // Seen on a real phone: Instagram showed 1222 min at 22:20. When leaving Instagram, Android
+        // logged "launcher opened" a moment before "Instagram closed".
+        val e = listOf(
+            ev(-60 * min, "launcher", UsageEvent.Kind.RESUMED),
+            ev(1200 * min, "launcher", UsageEvent.Kind.PAUSED),
+            ev(1200 * min, "insta", UsageEvent.Kind.RESUMED),
+            ev(1215 * min, "launcher", UsageEvent.Kind.RESUMED),
+            ev(1215 * min, "insta", UsageEvent.Kind.PAUSED),
+        )
+        val r = UsageCalc.foregroundMillis(e, 0, 1340 * min)
+        assertEquals(15 * min, r["insta"])
+    }
+
+    @Test fun unmatchedCloseCountsOnlySinceLastAppSwitch() {
+        val e = listOf(
+            ev(100 * min, "chrome", UsageEvent.Kind.RESUMED),
+            ev(110 * min, "chrome", UsageEvent.Kind.PAUSED),
+            ev(130 * min, "insta", UsageEvent.Kind.PAUSED),
+        )
+        assertEquals(20 * min, UsageCalc.foregroundMillis(e, 0, 600 * min)["insta"])
+    }
+
     @Test fun countsResumeToPause() {
         val e = listOf(ev(10 * min, "a", UsageEvent.Kind.RESUMED), ev(25 * min, "a", UsageEvent.Kind.PAUSED))
         assertEquals(15 * min, UsageCalc.foregroundMillis(e, 0, 60 * min)["a"])
