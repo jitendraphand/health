@@ -112,26 +112,52 @@ class ActivityLockRulesTest {
         assertFalse(s.locked)
     }
 
-    @Test fun goalEditsApplyFromDayAfterTomorrow() {
-        val newGoals = listOf(Goal(GoalType.STEPS, 1000.0))
-        val edited = GoalPlans.withEdit(plans, d, newGoals)
-        assertEquals(goals, GoalPlans.goalsFor(edited, d.minusDays(1)))
-        assertEquals(goals, GoalPlans.goalsFor(edited, d))
-        assertEquals(goals, GoalPlans.goalsFor(edited, d.plusDays(1)))
-        assertEquals(newGoals, GoalPlans.goalsFor(edited, d.plusDays(2)))
-        // Editing again the same day replaces only the pending plan.
-        val again = GoalPlans.withEdit(edited, d, goals)
-        assertEquals(goals, GoalPlans.goalsFor(again, d.plusDays(2)))
-        assertEquals(2, again.size)
+    // ---- Editing goals: stricter today, looser after 7 days ----
+
+    @Test fun raisingAGoalAppliesToday() {
+        val edited = GoalPlans.withEdit(plans, d, listOf(Goal(GoalType.STEPS, 10000.0)))
+        assertEquals(8000.0, GoalPlans.goalsFor(edited, d.minusDays(1)).single().target, 0.0) // yesterday unchanged
+        assertEquals(10000.0, GoalPlans.goalsFor(edited, d).single().target, 0.0)
+        assertNull(GoalPlans.pending(edited, d))
     }
 
-    @Test fun planWaitingForTomorrowIsKept() {
-        // Saved yesterday (applies from tomorrow); edited again today (applies from the day after).
-        val yesterdaysEdit = GoalPlans.withEdit(plans, d.minusDays(1), listOf(Goal(GoalType.STEPS, 5000.0)))
-        val todaysEdit = GoalPlans.withEdit(yesterdaysEdit, d, listOf(Goal(GoalType.STEPS, 6000.0)))
-        assertEquals(8000.0, GoalPlans.goalsFor(todaysEdit, d).single().target, 0.0)
-        assertEquals(5000.0, GoalPlans.goalsFor(todaysEdit, d.plusDays(1)).single().target, 0.0)
-        assertEquals(6000.0, GoalPlans.goalsFor(todaysEdit, d.plusDays(2)).single().target, 0.0)
+    @Test fun addingAGoalAppliesToday() {
+        val edited = GoalPlans.withEdit(plans, d, goals + Goal(GoalType.EXERCISE_MINUTES, 30.0))
+        assertEquals(2, GoalPlans.goalsFor(edited, d).size)
+        assertNull(GoalPlans.pending(edited, d))
+    }
+
+    @Test fun firstGoalsApplyToday() {
+        val edited = GoalPlans.withEdit(emptyList(), d, goals)
+        assertEquals(goals, GoalPlans.goalsFor(edited, d))
+    }
+
+    @Test fun loweringAGoalWaitsSevenDays() {
+        val edited = GoalPlans.withEdit(plans, d, listOf(Goal(GoalType.STEPS, 5000.0)))
+        assertEquals(8000.0, GoalPlans.goalsFor(edited, d.plusDays(6)).single().target, 0.0)
+        assertEquals(5000.0, GoalPlans.goalsFor(edited, d.plusDays(7)).single().target, 0.0)
+        assertEquals(d.plusDays(7), GoalPlans.pending(edited, d)!!.from)
+        // Once it has taken effect, nothing is waiting.
+        assertNull(GoalPlans.pending(edited, d.plusDays(7)))
+    }
+
+    @Test fun removingAGoalWaitsSevenDaysButRaisingAnotherAppliesToday() {
+        val start = listOf(GoalPlan(d.minusDays(10), listOf(Goal(GoalType.STEPS, 8000.0), Goal(GoalType.FLOORS, 10.0))))
+        val edited = GoalPlans.withEdit(start, d, listOf(Goal(GoalType.STEPS, 9000.0)))
+        assertEquals(listOf(Goal(GoalType.STEPS, 9000.0), Goal(GoalType.FLOORS, 10.0)), GoalPlans.goalsFor(edited, d))
+        assertEquals(listOf(Goal(GoalType.STEPS, 9000.0)), GoalPlans.goalsFor(edited, d.plusDays(7)))
+    }
+
+    @Test fun olderPlansWaitingToTightenAreAppliedToday() {
+        // Saved by 1.1-1.3, which delayed even stricter goals by 1-2 days.
+        val legacy = plans + GoalPlan(d.plusDays(2), listOf(Goal(GoalType.STEPS, 12000.0)))
+        val n = GoalPlans.normalize(legacy, d)
+        assertEquals(12000.0, GoalPlans.goalsFor(n, d).single().target, 0.0)
+        assertEquals(8000.0, GoalPlans.goalsFor(n, d.minusDays(1)).single().target, 0.0)
+        assertNull(GoalPlans.pending(n, d))
+        // A waiting looser plan stays waiting.
+        val loosening = plans + GoalPlan(d.plusDays(2), listOf(Goal(GoalType.STEPS, 1000.0)))
+        assertEquals(loosening, GoalPlans.normalize(loosening, d))
     }
 
     @Test fun goalPlansJsonRoundTrip() {

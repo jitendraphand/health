@@ -76,15 +76,6 @@ class UsageLockRulesTest {
         assertNull(UsageLockRules.useCheat(at(d, 23), UsageLockState()))
     }
 
-    @Test fun limitEditsApplyFromDayAfterTomorrow() {
-        val plans = LimitPlans.withEdit(emptyList(), d, listOf(insta))
-        assertTrue(LimitPlans.limitsFor(plans, d.plusDays(1)).isEmpty())
-        assertEquals(listOf(insta), LimitPlans.limitsFor(plans, d.plusDays(2)))
-        assertEquals(plans, LimitPlans.fromJson(LimitPlans.toJson(plans)))
-    }
-
-    // ---- Warning notifications ----
-
     @Test fun warnsAtFiveMinutesLeftThenOnceAtLimit() {
         val limits = listOf(insta)
         assertTrue(UsageLockRules.usageAlerts(d, limits, mapOf(insta.packageName to 39L), emptySet()).isEmpty())
@@ -175,40 +166,53 @@ class UsageLockRulesTest {
         assertEquals(10 * min, r["chrome"])
     }
 
-    // ---- Stricter limit editing ----
+    // ---- Editing limits: stricter today, looser after 7 days ----
 
     private val yt = AppLimit("com.google.android.youtube", "YouTube", 60)
     private val committedPlans = listOf(LimitPlan(d.minusDays(5), listOf(insta, yt)))
 
-    @Test fun tighteningAppliesFromDayAfterTomorrow() {
-        val tighter = listOf(insta.copy(minutes = 20), yt)
-        val plans = LimitPlans.withEdit(committedPlans, d, tighter)
-        assertEquals(listOf(insta, yt), LimitPlans.limitsFor(plans, d.plusDays(1)))
-        assertEquals(tighter, LimitPlans.limitsFor(plans, d.plusDays(2)))
-        assertEquals(2, plans.size) // no delayed plan needed
+    @Test fun addingAnAppAppliesToday() {
+        val tiktok = AppLimit("tiktok", "TikTok", 10)
+        val plans = LimitPlans.withEdit(committedPlans, d, listOf(insta, yt, tiktok))
+        assertEquals(listOf(insta, yt, tiktok), LimitPlans.limitsFor(plans, d))
+        assertEquals(listOf(insta, yt), LimitPlans.limitsFor(plans, d.minusDays(1)))
+        assertNull(LimitPlans.pending(plans, d))
+    }
+
+    @Test fun loweringMinutesAppliesToday() {
+        val plans = LimitPlans.withEdit(committedPlans, d, listOf(insta.copy(minutes = 20), yt))
+        assertEquals(20, LimitPlans.limitsFor(plans, d).first().minutes)
+        assertNull(LimitPlans.pending(plans, d))
     }
 
     @Test fun removingAnAppWaitsSevenDays() {
         val plans = LimitPlans.withEdit(committedPlans, d, listOf(insta))
-        assertEquals(listOf(insta, yt), LimitPlans.limitsFor(plans, d.plusDays(2)))
         assertEquals(listOf(insta, yt), LimitPlans.limitsFor(plans, d.plusDays(6)))
         assertEquals(listOf(insta), LimitPlans.limitsFor(plans, d.plusDays(7)))
+        assertEquals(d.plusDays(7), LimitPlans.pending(plans, d)!!.from)
     }
 
-    @Test fun raisingALimitWaitsSevenDaysButTighteningInSameSaveIsFast() {
+    @Test fun raisingMinutesWaitsButLoweringInSameSaveAppliesToday() {
         val edit = listOf(insta.copy(minutes = 90), yt.copy(minutes = 30))
         val plans = LimitPlans.withEdit(committedPlans, d, edit)
-        assertEquals(listOf(insta, yt.copy(minutes = 30)), LimitPlans.limitsFor(plans, d.plusDays(2)))
+        assertEquals(listOf(insta, yt.copy(minutes = 30)), LimitPlans.limitsFor(plans, d))
         assertEquals(edit, LimitPlans.limitsFor(plans, d.plusDays(7)))
     }
 
-    @Test fun loosenFirstThenTightenKeepsLooseningDelayed() {
-        // Loosen on day d, then add a new app on d+1: YouTube's removal must still not apply early.
-        val afterLoosen = LimitPlans.withEdit(committedPlans, d, listOf(insta))
-        val tiktok = AppLimit("tiktok", "TikTok", 10)
-        val plans = LimitPlans.withEdit(afterLoosen, d.plusDays(1), listOf(insta, tiktok))
-        assertTrue(LimitPlans.limitsFor(plans, d.plusDays(3)).any { it.packageName == yt.packageName })
-        assertTrue(LimitPlans.limitsFor(plans, d.plusDays(3)).any { it.packageName == "tiktok" })
+    @Test fun sameDayReEditCantSneakALooseningThrough() {
+        // Tighten 45 -> 20, then set back to 45 the same day: that's a loosening of today's 20.
+        val tighter = LimitPlans.withEdit(committedPlans, d, listOf(insta.copy(minutes = 20), yt))
+        val back = LimitPlans.withEdit(tighter, d, listOf(insta, yt))
+        assertEquals(20, LimitPlans.limitsFor(back, d).first().minutes)
+        assertEquals(45, LimitPlans.limitsFor(back, d.plusDays(7)).first().minutes)
+    }
+
+    @Test fun olderLimitPlansWaitingToTightenAreAppliedToday() {
+        // The Instagram limit saved with 1.3 was set to start on the day after tomorrow.
+        val legacy = listOf(LimitPlan(d.plusDays(2), listOf(insta)))
+        val n = LimitPlans.normalize(legacy, d)
+        assertEquals(listOf(insta), LimitPlans.limitsFor(n, d))
+        assertNull(LimitPlans.pending(n, d))
     }
 
     @Test fun looseningsDetectsRemovedAndRaised() {

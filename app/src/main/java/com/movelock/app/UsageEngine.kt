@@ -18,7 +18,7 @@ class UsageStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("movelock_usage", Context.MODE_PRIVATE)
 
     var plans: List<LimitPlan>
-        get() = LimitPlans.fromJson(prefs.getString("plans", null))
+        get() = LimitPlans.normalize(LimitPlans.fromJson(prefs.getString("plans", null)), Ist.today())
         set(v) = prefs.edit { putString("plans", LimitPlans.toJson(v)) }
 
     var state: UsageLockState

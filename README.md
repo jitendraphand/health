@@ -21,8 +21,9 @@ If both apply at once, the activity lock is shown, because it's stricter.
   **all of today's goals** are met, or yesterday's turn out to be met after a late sync from a watch or Fit app.
 - **Cheat days:** the lock screen shows **"Use cheat day (N left)"**. You get 3 per IST calendar month.
   Using one unlocks the phone for the rest of that IST day.
-- **Goal changes** are blocked while locked. When unlocked, changes apply **from the day after tomorrow**
-  (IST), so goals can never be lowered to escape a lock. A change already waiting for tomorrow is kept.
+- **Goal changes** are blocked while locked. Raising a goal or adding one applies **the same day**.
+  Lowering or removing a goal takes **7 days** and needs a typed confirmation sentence. While it waits,
+  goals can't be edited, and the screen shows when the change takes effect (date, 12:00 AM IST).
 - **IST only:** every date and time is in `Asia/Kolkata`, whatever the phone's time zone. On Android 13+ the
   app uses network time, so changing the phone's clock doesn't move the schedule either.
 - **If the phone is off or asleep at 04:00:** the check runs as soon as the phone is awake.
@@ -41,9 +42,9 @@ If both apply at once, the activity lock is shown, because it's stricter.
 - **Warnings (notifications):** when an app has 5 minutes left, when it reaches its limit, and at 10:00 PM
   if the night lock is coming. Each is shown once per day.
 - **Usage access off:** if usage access is turned off, any day with limits counts as over the limit.
-- **Limit changes** are blocked while locked. Stricter limits (adding an app, fewer minutes) apply from the
-  day after tomorrow. Looser limits (removing an app, more minutes) take **7 days** and need a typed
-  confirmation sentence; until then the stricter limit stays.
+- **Limit changes** are blocked while locked. Adding an app or lowering its minutes applies **the same day**
+  (time already used today counts). Removing an app or raising its minutes takes **7 days** and needs a typed
+  confirmation sentence. While it waits, limits can't be edited, and the screen shows when it takes effect.
 
 ## Install and set up
 
@@ -59,7 +60,7 @@ If both apply at once, the activity lock is shown, because it's stricter.
 3. Make sure something writes your activity to Health Connect (Google Fit, Samsung Health, Fitbit, your watch's app),
    and that it's connected in the Health Connect app.
 4. Choose goals and tap **Save goals**, and add app limits and tap **Save limits**.
-   Both start from the day after tomorrow.
+   New goals and limits apply the same day.
 5. Tap **Preview lock screen** to see the lock for 15 seconds.
 
 ## Known limits (option 1: accessibility overlay)
@@ -100,7 +101,8 @@ Both sets of rules have no Android dependencies and are covered by `ActivityLock
 |---|---|
 | `ActivityLockRules.kt` | Activity lock: when to lock, unlock, use cheat days (pure logic) |
 | `UsageLockRules.kt` | Usage lock: limits, night window, night cheat days, foreground-time maths (pure logic) |
-| `DatedPlans.kt` | Settings changes apply from the day after tomorrow |
+| `DatedPlans.kt` | Editing rules shared by goals and limits: stricter today, looser after 7 days |
+| `LooseningUi.kt` | Typed confirmation and "takes effect on" notice for looser changes |
 | `Goals.kt` | Goal types and goal plans |
 | `ActivityEngine.kt` | Reads Health Connect, applies the activity rules |
 | `UsageEngine.kt` | Reads app usage, applies the usage rules (separate storage) |

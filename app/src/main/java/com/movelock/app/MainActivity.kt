@@ -32,7 +32,6 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_FIX_HEALTH = "fix_health"
     }
 
-    private val dateFmt = DateTimeFormatter.ofPattern("EEE d MMM")
     private val timeFmt = DateTimeFormatter.ofPattern("h:mm a")
     private lateinit var reader: HealthReader
     private lateinit var store: Store
@@ -200,16 +199,20 @@ class MainActivity : AppCompatActivity() {
                 else InputType.TYPE_CLASS_NUMBER
             }
             row.findViewById<TextView>(R.id.goalUnit).text = type.unit
-            check.setOnCheckedChangeListener { _, on -> input.isEnabled = on && !store.state.locked }
+            check.setOnCheckedChangeListener { _, on -> input.isEnabled = on && goalsEditable() }
             goalRows[type] = check to input
             container.addView(row)
         }
         loadGoalsIntoForm()
     }
 
-    /** Shows the newest plan (the one that applies furthest ahead). */
+    /** Goals can be edited only while unlocked and with no looser change waiting. */
+    private fun goalsEditable(): Boolean =
+        !store.state.locked && GoalPlans.pending(store.plans, Ist.today()) == null
+
+    /** Shows the goals in force today. */
     private fun loadGoalsIntoForm() {
-        val latest = store.plans.maxByOrNull { it.from }?.goals.orEmpty().associateBy { it.type }
+        val latest = GoalPlans.goalsFor(store.plans, Ist.today()).associateBy { it.type }
         goalRows.forEach { (type, views) ->
             val goal = latest[type]
             views.first.isChecked = goal != null
@@ -232,20 +235,30 @@ class MainActivity : AppCompatActivity() {
             }
             goals += Goal(type, target)
         }
-        val from = DatedPlans.effectiveDate(Ist.today())
-        AlertDialog.Builder(this)
-            .setTitle(R.string.save_goals_title)
-            .setMessage(
-                if (goals.isEmpty()) getString(R.string.save_goals_empty, from.format(dateFmt))
-                else getString(R.string.save_goals_message, from.format(dateFmt)),
-            )
-            .setPositiveButton(R.string.save) { _, _ ->
-                store.plans = GoalPlans.withEdit(store.plans, Ist.today(), goals)
-                Toast.makeText(this, R.string.goals_saved, Toast.LENGTH_SHORT).show()
-                refreshAll(runTick = false)
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        val today = Ist.today()
+        if (GoalPlans.pending(store.plans, today) != null) {
+            Toast.makeText(this, R.string.edit_blocked_pending, Toast.LENGTH_LONG).show()
+            return
+        }
+        val base = GoalPlans.goalsFor(store.plans, today)
+        if (base.sortedBy { it.type } == goals.sortedBy { it.type }) return
+        val save = {
+            store.plans = GoalPlans.withEdit(store.plans, today, goals)
+            Toast.makeText(this, R.string.goals_saved, Toast.LENGTH_SHORT).show()
+            loadGoalsIntoForm()
+            refreshAll(runTick = true)
+        }
+        val loosened = LooseningUi.goalChanges(base, goals)
+        if (loosened.isNotEmpty()) {
+            LooseningUi.confirm(this, R.string.loosen_goals_title, loosened, today, save)
+        } else {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.save_goals_title)
+                .setMessage(R.string.save_goals_message)
+                .setPositiveButton(R.string.save) { _, _ -> save() }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
     }
 
     // ---------- Status ----------
@@ -271,7 +284,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.statusTitle).text =
             getString(if (locked) R.string.status_locked else R.string.status_normal)
         val todayGoals = GoalPlans.goalsFor(plans, today)
-        val nextPlan = plans.filter { it.from.isAfter(today) }.minByOrNull { it.from }
+        val nextPlan = GoalPlans.pending(plans, today)
         findViewById<TextView>(R.id.statusDetail).text = buildString {
             append(getString(R.string.ist_now, Ist.now().format(DateTimeFormatter.ofPattern("EEE d MMM, h:mm a"))))
             append('\n')
@@ -301,14 +314,17 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.goalsNote).text = when {
             locked -> getString(R.string.goals_locked)
-            nextPlan != null -> getString(R.string.goals_pending, nextPlan.from.format(dateFmt))
+            nextPlan != null -> LooseningUi.pendingNote(
+                this, R.string.what_goals, nextPlan.from, today, LooseningUi.goalChanges(todayGoals, nextPlan.goals),
+            )
             else -> getString(R.string.goals_note)
         }
+        val editable = goalsEditable()
         goalRows.values.forEach { (check, input) ->
-            check.isEnabled = !locked
-            input.isEnabled = !locked && check.isChecked
+            check.isEnabled = editable
+            input.isEnabled = editable && check.isChecked
         }
-        findViewById<Button>(R.id.btnSaveGoals).isEnabled = !locked
+        findViewById<Button>(R.id.btnSaveGoals).isEnabled = editable
 
         findViewById<TextView>(R.id.cheatText).text =
             getString(R.string.cheat_status, ActivityEngine.cheatsLeftThisMonth(this), ActivityLockRules.CHEATS_PER_MONTH)

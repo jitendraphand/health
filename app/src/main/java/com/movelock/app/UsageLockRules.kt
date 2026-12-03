@@ -26,39 +26,31 @@ object LimitPlans {
     fun limitsFor(plans: List<LimitPlan>, date: LocalDate): List<AppLimit> =
         DatedPlans.valueFor(plans, date, LimitPlan::from)?.limits ?: emptyList()
 
-    /** Loosening a limit (removing an app or raising its minutes) waits this many days. */
-    const val LOOSEN_DELAY_DAYS = 7L
-
-    fun loosenDate(today: LocalDate): LocalDate = today.plusDays(LOOSEN_DELAY_DAYS)
-
-    /** The limits already committed: in force today or starting tomorrow. Loosening is measured against these. */
-    fun committed(plans: List<LimitPlan>, today: LocalDate): List<AppLimit> = limitsFor(plans, today.plusDays(1))
-
     /** Apps in [new] that are looser than [base]: removed, or given more minutes. */
     fun loosenings(base: List<AppLimit>, new: List<AppLimit>): List<AppLimit> {
         val newByPkg = new.associateBy { it.packageName }
         return base.filter { b -> newByPkg[b.packageName]?.let { it.minutes > b.minutes } ?: true }
     }
 
-    /** For each app, the stricter of the two: every app in either list, with the lower limit. */
-    fun strictest(base: List<AppLimit>, new: List<AppLimit>): List<AppLimit> {
-        val baseByPkg = base.associateBy { it.packageName }
-        val merged = new.map { n -> baseByPkg[n.packageName]?.takeIf { it.minutes < n.minutes } ?: n }
-        return merged + base.filter { b -> new.none { it.packageName == b.packageName } }
+    /** Adding an app or lowering minutes is stricter; removing an app or raising minutes is looser. */
+    val STRICTNESS = object : DatedPlans.Strictness<List<AppLimit>> {
+        override fun strictest(base: List<AppLimit>, new: List<AppLimit>): List<AppLimit> {
+            val baseByPkg = base.associateBy { it.packageName }
+            val merged = new.map { n -> baseByPkg[n.packageName]?.takeIf { it.minutes < n.minutes } ?: n }
+            return merged + base.filter { b -> new.none { it.packageName == b.packageName } }
+        }
+
+        override fun isLooser(base: List<AppLimit>, new: List<AppLimit>) = loosenings(base, new).isNotEmpty()
     }
 
-    /**
-     * Saves new limits. Tighter limits (new apps, fewer minutes) apply from the day after tomorrow.
-     * Looser limits (removed apps, more minutes) only apply after [LOOSEN_DELAY_DAYS] days; until then
-     * the stricter of old and new applies.
-     */
-    fun withEdit(plans: List<LimitPlan>, today: LocalDate, limits: List<AppLimit>): List<LimitPlan> {
-        val base = committed(plans, today)
-        val strict = strictest(base, limits)
-        val result = DatedPlans.withEdit(plans, today, LimitPlan::from) { LimitPlan(it, strict) }
-        return if (loosenings(base, limits).isEmpty()) result
-        else (result + LimitPlan(loosenDate(today), limits)).sortedBy { it.from }
-    }
+    /** Tighter limits apply today; looser ones after 7 days (see [DatedPlans]). */
+    fun withEdit(plans: List<LimitPlan>, today: LocalDate, limits: List<AppLimit>): List<LimitPlan> =
+        DatedPlans.withEdit(plans, today, limits, emptyList(), LimitPlan::from, LimitPlan::limits, ::LimitPlan, STRICTNESS)
+
+    fun pending(plans: List<LimitPlan>, today: LocalDate): LimitPlan? = DatedPlans.pending(plans, today, LimitPlan::from)
+
+    fun normalize(plans: List<LimitPlan>, today: LocalDate): List<LimitPlan> =
+        DatedPlans.normalize(plans, today, emptyList(), LimitPlan::from, LimitPlan::limits, ::LimitPlan, STRICTNESS)
 
     fun toJson(plans: List<LimitPlan>): String = JSONArray().apply {
         plans.forEach { p ->

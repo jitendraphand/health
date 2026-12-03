@@ -33,7 +33,7 @@ class Store(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("movelock", Context.MODE_PRIVATE)
 
     var plans: List<GoalPlan>
-        get() = GoalPlans.fromJson(prefs.getString("plans", null))
+        get() = GoalPlans.normalize(GoalPlans.fromJson(prefs.getString("plans", null)), Ist.today())
         set(value) = prefs.edit { putString("plans", GoalPlans.toJson(value)) }
 
     var state: ActivityLockState

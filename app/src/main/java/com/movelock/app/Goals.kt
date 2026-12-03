@@ -29,9 +29,31 @@ object GoalPlans {
     fun goalsFor(plans: List<GoalPlan>, date: LocalDate): List<Goal> =
         DatedPlans.valueFor(plans, date, GoalPlan::from)?.goals ?: emptyList()
 
-    /** Saves new goals; they apply from the day after tomorrow (see [DatedPlans]). */
+    /** Goals in [new] that are looser than [base]: removed, or given a lower target. */
+    fun loosenings(base: List<Goal>, new: List<Goal>): List<Goal> {
+        val newByType = new.associateBy { it.type }
+        return base.filter { b -> newByType[b.type]?.let { it.target < b.target } ?: true }
+    }
+
+    /** Adding a goal or raising a target is stricter; removing a goal or lowering a target is looser. */
+    val STRICTNESS = object : DatedPlans.Strictness<List<Goal>> {
+        override fun strictest(base: List<Goal>, new: List<Goal>): List<Goal> {
+            val baseByType = base.associateBy { it.type }
+            val merged = new.map { n -> baseByType[n.type]?.takeIf { it.target > n.target } ?: n }
+            return (merged + base.filter { b -> new.none { it.type == b.type } }).sortedBy { it.type.ordinal }
+        }
+
+        override fun isLooser(base: List<Goal>, new: List<Goal>) = loosenings(base, new).isNotEmpty()
+    }
+
+    /** Stricter goals apply today; looser ones after 7 days (see [DatedPlans]). */
     fun withEdit(plans: List<GoalPlan>, today: LocalDate, goals: List<Goal>): List<GoalPlan> =
-        DatedPlans.withEdit(plans, today, GoalPlan::from) { GoalPlan(it, goals) }
+        DatedPlans.withEdit(plans, today, goals, emptyList(), GoalPlan::from, GoalPlan::goals, ::GoalPlan, STRICTNESS)
+
+    fun pending(plans: List<GoalPlan>, today: LocalDate): GoalPlan? = DatedPlans.pending(plans, today, GoalPlan::from)
+
+    fun normalize(plans: List<GoalPlan>, today: LocalDate): List<GoalPlan> =
+        DatedPlans.normalize(plans, today, emptyList(), GoalPlan::from, GoalPlan::goals, ::GoalPlan, STRICTNESS)
 
     fun toJson(plans: List<GoalPlan>): String = JSONArray().apply {
         plans.forEach { p ->

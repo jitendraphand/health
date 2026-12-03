@@ -11,12 +11,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import java.time.format.DateTimeFormatter
 
 /** The "App usage lock" part of the main screen. Separate from the activity-goal UI. */
 class AppLimitsSection(private val activity: AppCompatActivity) {
     private val store = UsageStore(activity)
-    private val dateFmt = DateTimeFormatter.ofPattern("EEE d MMM")
     private var draft: MutableList<AppLimit> = latestSaved()
     private var editable = true
 
@@ -31,12 +29,15 @@ class AppLimitsSection(private val activity: AppCompatActivity) {
         btnSave.setOnClickListener { save() }
     }
 
+    /** The limits in force today. */
     private fun latestSaved(): MutableList<AppLimit> =
-        store.plans.maxByOrNull { it.from }?.limits.orEmpty().toMutableList()
+        LimitPlans.limitsFor(store.plans, Ist.today()).toMutableList()
 
     fun render(anyLockActive: Boolean) {
-        editable = !anyLockActive
         val today = Ist.today()
+        val pending = LimitPlans.pending(store.plans, today)
+        editable = !anyLockActive && pending == null
+        if (pending != null) draft = latestSaved()
         val usage = store.todayUsage?.takeIf { it.first == today }?.second.orEmpty()
         val todayLimits = LimitPlans.limitsFor(store.plans, today).associateBy { it.packageName }
         val hasAccess = UsageReader(activity).hasAccess()
@@ -54,14 +55,9 @@ class AppLimitsSection(private val activity: AppCompatActivity) {
             val activeToday = todayLimits[limit.packageName]
             val text = buildString {
                 append("${limit.label}: ${limit.minutes} min/day")
-                if (used != null || activeToday != null) {
-                    append("\n")
-                    append(activity.getString(R.string.limit_today, used ?: 0L))
-                    if (activeToday == null) append(" · ").append(activity.getString(R.string.limit_not_active_yet))
-                    else if (activeToday.minutes != limit.minutes) {
-                        append(" · ").append(activity.getString(R.string.limit_today_is, activeToday.minutes))
-                    }
-                }
+                append("\n")
+                append(activity.getString(R.string.limit_today, used ?: 0L))
+                if (activeToday == null) append(" · ").append(activity.getString(R.string.limit_not_saved))
             }
             row.addView(TextView(activity).apply {
                 this.text = text
@@ -75,13 +71,14 @@ class AppLimitsSection(private val activity: AppCompatActivity) {
             container.addView(row)
         }
 
-        val pendingDates = store.plans.filter { it.from.isAfter(today) }.map { it.from }.sorted()
         note.text = when {
             anyLockActive -> activity.getString(R.string.limits_locked)
+            pending != null -> LooseningUi.pendingNote(
+                activity, R.string.what_limits, pending.from, today,
+                LooseningUi.limitChanges(LimitPlans.limitsFor(store.plans, today), pending.limits),
+            )
             !hasAccess -> activity.getString(R.string.limits_need_access)
             draft != latestSaved() -> activity.getString(R.string.limits_unsaved)
-            pendingDates.isNotEmpty() ->
-                activity.getString(R.string.limits_pending, pendingDates.joinToString(", ") { it.format(dateFmt) })
             else -> activity.getString(R.string.limits_note)
         }
         btnAdd.isEnabled = editable
@@ -133,47 +130,29 @@ class AppLimitsSection(private val activity: AppCompatActivity) {
             return
         }
         val today = Ist.today()
-        val from = DatedPlans.effectiveDate(today)
+        if (LimitPlans.pending(store.plans, today) != null) {
+            Toast.makeText(activity, R.string.edit_blocked_pending, Toast.LENGTH_LONG).show()
+            return
+        }
+        val base = LimitPlans.limitsFor(store.plans, today)
         val newLimits = draft.toList()
-        val loosened = LimitPlans.loosenings(LimitPlans.committed(store.plans, today), newLimits)
+        if (base.sortedBy { it.packageName } == newLimits.sortedBy { it.packageName }) return
         val commit = {
             store.plans = LimitPlans.withEdit(store.plans, today, newLimits)
             draft = latestSaved()
             Toast.makeText(activity, R.string.limits_saved, Toast.LENGTH_SHORT).show()
             render(false)
         }
-        if (loosened.isEmpty()) {
+        val loosened = LooseningUi.limitChanges(base, newLimits)
+        if (loosened.isNotEmpty()) {
+            LooseningUi.confirm(activity, R.string.loosen_title, loosened, today, commit)
+        } else {
             AlertDialog.Builder(activity)
                 .setTitle(R.string.save_limits_title)
-                .setMessage(activity.getString(R.string.save_limits_message, from.format(dateFmt)))
+                .setMessage(R.string.save_limits_message)
                 .setPositiveButton(R.string.save) { _, _ -> commit() }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
-            return
-        }
-        // Loosening: explain the delay and require typing a sentence.
-        val phrase = activity.getString(R.string.loosen_phrase)
-        val input = EditText(activity).apply { hint = phrase }
-        val names = loosened.joinToString(", ") { it.label }
-        val dialog = AlertDialog.Builder(activity)
-            .setTitle(R.string.loosen_title)
-            .setMessage(
-                activity.getString(
-                    R.string.loosen_message, names,
-                    LimitPlans.loosenDate(today).format(dateFmt), LimitPlans.LOOSEN_DELAY_DAYS, phrase,
-                ),
-            )
-            .setView(input)
-            .setPositiveButton(R.string.save, null)
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            if (input.text.toString().trim().equals(phrase, ignoreCase = true)) {
-                dialog.dismiss()
-                commit()
-            } else {
-                input.error = activity.getString(R.string.loosen_mismatch)
-            }
         }
     }
 }

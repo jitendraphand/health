@@ -20,5 +20,11 @@
 - [x] Looser app limits (remove app / raise minutes) take 7 days and need a typed confirmation.
 - [x] Signing key committed in `signing/`, so CI needs no secrets.
 
+## Done in 1.4
+- [x] Stricter changes apply the same day: raising or adding a goal; adding an app or lowering its minutes.
+- [x] Looser changes take 7 days with a typed confirmation: lowering or removing a goal; removing an app or raising its minutes.
+- [x] While a looser change waits, that section can't be edited and shows exactly when it takes effect.
+- [x] Settings saved by earlier versions that were only waiting to tighten now apply immediately.
+
 ## Next
 - [ ] Feedback from testing on the phone (add items here).
